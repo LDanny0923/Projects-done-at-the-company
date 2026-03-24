@@ -11,20 +11,21 @@
 
 ## 技术栈
 
-- Node.js + Express
-- Claude API（claude-sonnet-4-6）
+- Node.js + Express（服务器）
+- Gemini 2.0 Flash API（AI 生成内容）
 - docx（生成 Word 文档）
 - puppeteer（生成 PDF）
 - xlsx（解析 CSV/Excel）
 
 ## 部署（Zeabur）
 
-在 Zeabur 控制台添加以下环境变量：
+服务已部署于：**https://ludannitest.zeabur.app**
+
+在 Zeabur 控制台「环境变量」中需配置：
 
 | 变量名 | 说明 |
 |--------|------|
-| `ANTHROPIC_AUTH_TOKEN` | Claude API Key（sk-ant-...） |
-| `ANTHROPIC_BASE_URL` | API 地址（可选，默认官方） |
+| `GEMINI_API_KEY` | Google Gemini API Key（AIza...） |
 
 ## 本地启动
 
@@ -60,12 +61,16 @@ node server.js
 
 ```
 SDS/
-├── server.js          # Express 服务器 + API 路由
-├── sds-generator.js   # Claude AI 生成 SDS 内容
-├── pdf-generator.js   # HTML → PDF 转换
+├── server.js            # Express 服务器，处理文件上传和 API 路由
+├── sds-generator.js     # 调用 Gemini AI 生成 SDS 内容，并构建 Word 文档
+├── pdf-generator.js     # 将 AI 生成内容渲染为 PDF（使用 Puppeteer）
+├── package.json         # 项目依赖和启动脚本
+├── zbpack.json          # Zeabur 部署配置（指定 Node.js 运行时）
 ├── public/
-│   ├── index.html     # 前端页面
-│   └── template.csv   # CSV 模板
-├── outputs/           # 生成的文档（运行时创建）
-└── start.bat          # Windows 本地启动脚本
+│   ├── index.html       # 前端页面（用户操作界面）
+│   └── template.csv     # 提供给用户下载的 CSV 填写模板
+├── installer/
+│   └── SDS.vbs          # 客户端安装脚本（双击后在桌面创建快捷方式并打开网页）
+├── outputs/             # 生成的文档存放目录（运行时自动创建）
+└── start.bat            # Windows 本地启动脚本
 ```
