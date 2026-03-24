@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SDS AI 生成工具</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #f5f7fa; color: #333; }
+  .container { max-width: 720px; margin: 48px auto; padding: 0 24px; }
+  h1 { font-size: 24px; font-weight: 700; margin-bottom: 8px; }
+  .subtitle { color: #666; margin-bottom: 32px; font-size: 14px; }
+  .card { background: #fff; border-radius: 12px; padding: 28px; box-shadow: 0 2px 12px rgba(0,0,0,0.08); margin-bottom: 24px; }
+  label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 6px; color: #444; }
+  input[type=text], input[type=password], input[type=date], textarea, select {
+    width: 100%; padding: 10px 14px; border: 1px solid #ddd; border-radius: 8px;
+    font-size: 14px; outline: none; transition: border 0.2s; font-family: inherit;
+  }
+  input:focus, textarea:focus, select:focus { border-color: #4f46e5; }
+  textarea { resize: vertical; min-height: 72px; }
+  .upload-area { border: 2px dashed #d1d5db; border-radius: 8px; padding: 32px; text-align: center; cursor: pointer; transition: all 0.2s; margin-top: 8px; }
+  .upload-area:hover, .upload-area.drag { border-color: #4f46e5; background: #f5f3ff; }
+  .upload-area input { display: none; }
+  .upload-icon { font-size: 36px; margin-bottom: 8px; }
+  .upload-text { font-size: 14px; color: #666; }
+  .upload-text span { color: #4f46e5; font-weight: 600; cursor: pointer; }
+  .file-name { margin-top: 8px; font-size: 13px; color: #4f46e5; font-weight: 500; }
+  .btn { display: inline-flex; align-items: center; gap: 8px; padding: 12px 28px; background: #4f46e5; color: #fff; border: none; border-radius: 8px; font-size: 15px; font-weight: 600; cursor: pointer; transition: background 0.2s; width: 100%; justify-content: center; }
+  .btn:hover { background: #4338ca; }
+  .btn:disabled { background: #a5b4fc; cursor: not-allowed; }
+  .template-link { font-size: 13px; color: #4f46e5; text-decoration: none; display: inline-flex; align-items: center; gap: 4px; margin-top: 8px; }
+  .template-link:hover { text-decoration: underline; }
+  .status { padding: 16px; border-radius: 8px; font-size: 14px; margin-top: 16px; display: none; }
+  .status.loading { background: #eff6ff; color: #1d4ed8; display: block; }
+  .status.success { background: #f0fdf4; color: #166534; display: block; }
+  .status.error { background: #fef2f2; color: #991b1b; display: block; }
+  .results { margin-top: 12px; }
+  .result-item { display: flex; align-items: center; justify-content: space-between; padding: 10px 14px; background: #fff; border: 1px solid #d1fae5; border-radius: 6px; margin-bottom: 8px; }
+  .result-item .dl-links { display: flex; gap: 10px; }
+  .result-item a { font-weight: 600; font-size: 13px; text-decoration: none; padding: 4px 12px; border-radius: 5px; }
+  .result-item a.pdf { color: #dc2626; border: 1px solid #fca5a5; background: #fff1f1; }
+  .result-item a.pdf:hover { background: #fee2e2; }
+  .result-item a.docx { color: #1d4ed8; border: 1px solid #93c5fd; background: #eff6ff; }
+  .result-item a.docx:hover { background: #dbeafe; }
+  .spinner { width: 16px; height: 16px; border: 2px solid #93c5fd; border-top-color: #1d4ed8; border-radius: 50%; animation: spin 0.8s linear infinite; display: inline-block; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .progress { font-size: 13px; color: #1d4ed8; margin-top: 6px; }
+
+  /* Tabs */
+  .tabs { display: flex; gap: 0; border-bottom: 2px solid #e5e7eb; margin-bottom: 24px; }
+  .tab-btn { padding: 10px 24px; font-size: 14px; font-weight: 600; color: #666; background: none; border: none; border-bottom: 2px solid transparent; margin-bottom: -2px; cursor: pointer; transition: all 0.2s; }
+  .tab-btn.active { color: #4f46e5; border-bottom-color: #4f46e5; }
+  .tab-btn:hover:not(.active) { color: #4338ca; }
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+
+  /* Form grid */
+  .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+  .form-row.full { grid-template-columns: 1fr; }
+  .form-group { margin-bottom: 16px; }
+  .form-group:last-child { margin-bottom: 0; }
+  .section-title { font-size: 13px; font-weight: 700; color: #4f46e5; margin: 20px 0 12px; padding-bottom: 6px; border-bottom: 1px solid #e5e7eb; }
+  .required { color: #ef4444; margin-left: 2px; }
+  .field-hint { font-size: 11px; color: #9ca3af; margin-top: 4px; }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>SDS AI 生成工具</h1>
+  <p class="subtitle">填写产品信息，自动生成符合 29 CFR 1910.1200 标准的安全数据表</p>
+
+  <div class="card">
+    <div class="tabs">
+      <button class="tab-btn active" onclick="switchTab('upload')">上传文件</button>
+      <button class="tab-btn" onclick="switchTab('manual')">手动填写</button>
+    </div>
+
+    <!-- 上传文件 Tab -->
+    <div id="tab-upload" class="tab-panel active">
+      <div>
+        <label>上传产品信息文件</label>
+        <div class="upload-area" id="uploadArea">
+          <input type="file" id="fileInput" accept=".csv,.xlsx,.xls">
+          <div class="upload-icon">📄</div>
+          <div class="upload-text">拖拽文件到此处，或 <span onclick="document.getElementById('fileInput').click()">点击选择</span></div>
+          <div class="upload-text" style="margin-top:4px">支持 .csv / .xlsx / .xls</div>
+          <div class="file-name" id="fileName"></div>
+        </div>
+        <a href="/api/template" class="template-link">⬇ 下载 CSV 模板</a>
+      </div>
+    </div>
+
+    <!-- 手动填写 Tab -->
+    <div id="tab-manual" class="tab-panel">
+      <div class="section-title">基本信息</div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>产品名称<span class="required">*</span></label>
+          <input type="text" id="f_product_name" placeholder="如：Golf Ball Line Marker Kit">
+        </div>
+        <div class="form-group">
+          <label>品牌名称<span class="required">*</span></label>
+          <input type="text" id="f_brand" placeholder="如：Weysat">
+        </div>
+      </div>
+
+      <div class="form-row">
+        <div class="form-group">
+          <label>发布日期<span class="required">*</span></label>
+          <input type="date" id="f_issue_date">
+        </div>
+        <div class="form-group">
+          <label>推荐用途</label>
+          <input type="text" id="f_recommended_use" placeholder="如：Painting and marking">
+        </div>
+      </div>
+
+      <div class="section-title">供应商信息</div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>公司名称<span class="required">*</span></label>
+          <input type="text" id="f_company_name" placeholder="如：Example Co. Ltd">
+        </div>
+        <div class="form-group">
+          <label>联系电话<span class="required">*</span></label>
+          <input type="text" id="f_telephone" placeholder="如：19966180956">
+        </div>
+      </div>
+
+      <div class="form-row">
+        <div class="form-group">
+          <label>紧急联系电话<span class="required">*</span></label>
+          <input type="text" id="f_emergency_phone" placeholder="如：19966180956">
+        </div>
+        <div></div>
+      </div>
+
+      <div class="form-row full">
+        <div class="form-group">
+          <label>公司地址<span class="required">*</span></label>
+          <input type="text" id="f_company_address" placeholder="如：Room 606, No. 27, Guangjin Road, Dongguan, China">
+        </div>
+      </div>
+
+      <div class="section-title">危险品信息</div>
+      <div class="form-row full">
+        <div class="form-group">
+          <label>危险等级<span class="required">*</span></label>
+          <input type="text" id="f_hazard_class" placeholder="如：Flammable liquid Category 3">
+          <div class="field-hint">参考 29 CFR 1910.1200 分类，AI 会据此生成完整危险描述</div>
+        </div>
+      </div>
+
+      <div class="form-row full">
+        <div class="form-group">
+          <label>成分描述<span class="required">*</span></label>
+          <textarea id="f_components_description" placeholder="如：Contains marker pens with pigment inks: Red pigment 5%, Blue pigment 45%, Yellow pigment 20%, Violet pigment 20%"></textarea>
+          <div class="field-hint">描述主要化学成分及大致比例，AI 会生成 CAS 号等详细信息</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <button class="btn" id="generateBtn" onclick="generate()">
+    ✨ 生成 SDS 文档
+  </button>
+
+  <div class="status" id="status"></div>
+  <div class="results" id="results"></div>
+</div>
+
+<script>
+const uploadArea = document.getElementById('uploadArea');
+const fileInput = document.getElementById('fileInput');
+let currentTab = 'upload';
+
+function switchTab(tab) {
+  currentTab = tab;
+  document.querySelectorAll('.tab-btn').forEach((btn, i) => {
+    btn.classList.toggle('active', (i === 0 && tab === 'upload') || (i === 1 && tab === 'manual'));
+  });
+  document.getElementById('tab-upload').classList.toggle('active', tab === 'upload');
+  document.getElementById('tab-manual').classList.toggle('active', tab === 'manual');
+}
+
+uploadArea.addEventListener('dragover', e => { e.preventDefault(); uploadArea.classList.add('drag'); });
+uploadArea.addEventListener('dragleave', () => uploadArea.classList.remove('drag'));
+uploadArea.addEventListener('drop', e => {
+  e.preventDefault();
+  uploadArea.classList.remove('drag');
+  const f = e.dataTransfer.files[0];
+  if (f) { fileInput.files = e.dataTransfer.files; showFile(f.name); }
+});
+fileInput.addEventListener('change', () => { if (fileInput.files[0]) showFile(fileInput.files[0].name); });
+
+function showFile(name) {
+  document.getElementById('fileName').textContent = '已选择：' + name;
+}
+
+async function generate() {
+  const btn = document.getElementById('generateBtn');
+  const results = document.getElementById('results');
+
+  btn.disabled = true;
+  results.innerHTML = '';
+  showStatus('loading', '<span class="spinner"></span> 正在生成，请稍候...<div class="progress" id="progress">正在处理...</div>');
+
+  try {
+    let res, data;
+
+    if (currentTab === 'upload') {
+      const file = fileInput.files[0];
+      if (!file) { btn.disabled = false; return showStatus('error', '请选择文件'); }
+
+      const form = new FormData();
+      form.append('file', file);
+      res = await fetch('/api/generate', { method: 'POST', body: form });
+
+    } else {
+      // 手动填写模式
+      const required = [
+        ['f_product_name', '产品名称'],
+        ['f_brand', '品牌名称'],
+        ['f_issue_date', '发布日期'],
+        ['f_company_name', '公司名称'],
+        ['f_telephone', '联系电话'],
+        ['f_emergency_phone', '紧急联系电话'],
+        ['f_company_address', '公司地址'],
+        ['f_hazard_class', '危险等级'],
+        ['f_components_description', '成分描述'],
+      ];
+      for (const [id, name] of required) {
+        if (!document.getElementById(id).value.trim()) {
+          btn.disabled = false;
+          return showStatus('error', `请填写「${name}」`);
+        }
+      }
+
+      const payload = {
+        product_name: document.getElementById('f_product_name').value.trim(),
+        brand: document.getElementById('f_brand').value.trim(),
+        issue_date: document.getElementById('f_issue_date').value.trim(),
+        recommended_use: document.getElementById('f_recommended_use').value.trim(),
+        company_name: document.getElementById('f_company_name').value.trim(),
+        telephone: document.getElementById('f_telephone').value.trim(),
+        emergency_phone: document.getElementById('f_emergency_phone').value.trim(),
+        company_address: document.getElementById('f_company_address').value.trim(),
+        hazard_class: document.getElementById('f_hazard_class').value.trim(),
+        components_description: document.getElementById('f_components_description').value.trim(),
+      };
+
+      res = await fetch('/api/generate-manual', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+    }
+
+    data = await res.json();
+    if (!res.ok) throw new Error(data.error || '生成失败');
+
+    showStatus('success', `✅ 成功生成 ${data.files.length} 个 SDS 文档`);
+    results.innerHTML = data.files.map(f =>
+      `<div class="result-item">
+        <span>📄 ${f.pdf.replace(/\.pdf$/, '')}</span>
+        <div class="dl-links">
+          <a class="pdf" href="/api/download/${encodeURIComponent(f.pdf)}" download>⬇ PDF</a>
+          <a class="docx" href="/api/download/${encodeURIComponent(f.docx)}" download>⬇ Word</a>
+        </div>
+      </div>`
+    ).join('');
+  } catch (err) {
+    showStatus('error', '❌ ' + err.message);
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+function showStatus(type, html) {
+  const el = document.getElementById('status');
+  el.className = 'status ' + type;
+  el.innerHTML = html;
+}
+</script>
+</body>
+</html>
