@@ -4,8 +4,8 @@ const {
   HeadingLevel
 } = require('docx');
 
-// Ask Gemini to fill in all SDS fields based on product info
-async function askGemini(client, productInfo) {
+// Ask Claude to fill in all SDS fields based on product info
+async function askClaude(client, productInfo) {
   const prompt = `You are an expert in chemical safety data sheets (SDS). Based on the product information below, generate all required SDS fields in JSON format.
 
 Product Information:
@@ -66,9 +66,12 @@ Return a JSON object with these exact keys (use "N/A" if not applicable, never l
 
 Return ONLY valid JSON, no markdown, no explanation.`;
 
-  const model = client.getGenerativeModel({ model: 'gemini-2.0-flash' });
-  const result = await model.generateContent(prompt);
-  let text = result.response.text().trim();
+  const message = await client.messages.create({
+    model: 'claude-sonnet-4-6',
+    max_tokens: 4096,
+    messages: [{ role: 'user', content: prompt }]
+  });
+  let text = message.content[0].text.trim();
   text = text.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '').trim();
   return JSON.parse(text);
 }
@@ -508,4 +511,4 @@ async function generateSDS(client, productInfo, prefilledData = null) {
   return await Packer.toBuffer(doc);
 }
 
-module.exports = { generateSDS, askGemini };
+module.exports = { generateSDS, askClaude };
