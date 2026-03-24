@@ -3,7 +3,7 @@
     "start": "node server.js"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^0.80.0",
+    "@google/generative-ai": "^0.24.0",
     "adm-zip": "^0.5.16",
     "docx": "^9.6.1",
     "express": "^5.2.1",

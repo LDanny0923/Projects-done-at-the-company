@@ -3,8 +3,8 @@ const multer = require('multer');
 const xlsx = require('xlsx');
 const path = require('path');
 const fs = require('fs');
-const Anthropic = require('@anthropic-ai/sdk');
-const { askClaude, generateSDS } = require('./sds-generator');
+const { GoogleGenerativeAI } = require('@google/generative-ai');
+const { askGemini, generateSDS } = require('./sds-generator');
 const { generatePDF } = require('./pdf-generator');
 
 const app = express();
@@ -13,15 +13,11 @@ const upload = multer({ dest: 'uploads/' });
 app.use(express.json());
 app.use(express.static('public'));
 
-// 从环境变量初始化，API key 不经过前端
-const client = new Anthropic({
-  apiKey: process.env.ANTHROPIC_AUTH_TOKEN,
-  baseURL: process.env.ANTHROPIC_BASE_URL,
-});
-
-if (!process.env.ANTHROPIC_AUTH_TOKEN) {
-  console.warn('⚠️  警告：未检测到 ANTHROPIC_AUTH_TOKEN 环境变量，请先配置再启动服务');
+if (!process.env.GEMINI_API_KEY) {
+  console.warn('⚠️  警告：未检测到 GEMINI_API_KEY 环境变量，请先配置再启动服务');
 }
+
+const client = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
 
 // 兼容旧 key（product_name）和新双语 key（product_name (产品名称)）
 function getProductName(info) {
@@ -36,7 +32,7 @@ async function buildAndSaveBoth(client, productInfo) {
   fs.mkdirSync('outputs', { recursive: true });
 
   // AI 只调用一次
-  const sdsData = await askClaude(client, productInfo);
+  const sdsData = await askGemini(client, productInfo);
 
   // PDF
   const pdfBuf = await generatePDF(sdsData);
