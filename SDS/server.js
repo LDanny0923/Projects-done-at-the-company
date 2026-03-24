@@ -87,6 +87,58 @@ app.post('/api/generate-manual', async (req, res) => {
   }
 });
 
+app.post('/api/preview', upload.single('file'), async (req, res) => {
+  try {
+    let rows = [];
+    if (req.file) {
+      const workbook = xlsx.readFile(req.file.path);
+      const sheet = workbook.Sheets[workbook.SheetNames[0]];
+      rows = xlsx.utils.sheet_to_json(sheet);
+      fs.unlinkSync(req.file.path);
+    } else {
+      rows = [req.body];
+    }
+    if (!rows.length) return res.status(400).json({ error: '文件为空' });
+
+    const previews = [];
+    for (const row of rows) {
+      const sdsData = await askClaude(client, row);
+      previews.push(sdsData);
+    }
+    res.json({ success: true, previews });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/confirm', async (req, res) => {
+  try {
+    const { previews } = req.body;
+    if (!previews || !previews.length) return res.status(400).json({ error: 'Missing data' });
+
+    const results = [];
+    for (const sdsData of previews) {
+      const baseName = `SDS_${(sdsData.product_name || 'output').replace(/[^a-zA-Z0-9]/g, '_')}`;
+      fs.mkdirSync('outputs', { recursive: true });
+
+      const pdfBuf = await generatePDF(sdsData);
+      const pdfFile = `${baseName}.pdf`;
+      fs.writeFileSync(path.join('outputs', pdfFile), pdfBuf);
+
+      const docxBuf = await generateSDS(client, null, sdsData);
+      const docxFile = `${baseName}.docx`;
+      fs.writeFileSync(path.join('outputs', docxFile), docxBuf);
+
+      results.push({ pdf: pdfFile, docx: docxFile });
+    }
+    res.json({ success: true, files: results });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: err.message });
+  }
+});
+
 app.get('/api/download/:filename', (req, res) => {
   const filePath = path.join(__dirname, 'outputs', req.params.filename);
   if (!fs.existsSync(filePath)) return res.status(404).send('Not found');

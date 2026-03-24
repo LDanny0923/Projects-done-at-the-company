@@ -8,6 +8,8 @@ const {
 async function askClaude(client, productInfo) {
   const prompt = `You are an expert in chemical safety data sheets (SDS). Based on the product information below, generate all required SDS fields in JSON format.
 
+The input data may use non-standard field names, Chinese column names, abbreviations, or any other naming conventions. Please intelligently interpret the provided data and map it to the correct SDS fields regardless of how the columns are named.
+
 Product Information:
 ${JSON.stringify(productInfo, null, 2)}
 

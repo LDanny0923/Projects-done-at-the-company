@@ -19,7 +19,7 @@
 
 ## 部署（Zeabur）
 
-服务已部署于：**https://ludannisds.zeabur.app**
+服务已部署于：**http://ludannisds.zeabur.app**
 
 在 Zeabur 控制台「环境变量」中需配置：
 
