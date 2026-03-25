@@ -1,0 +1,12 @@
+{
+  "name": "copyright-certificate-recognizer",
+  "version": "1.0.0",
+  "description": "版权证书信息识别工具 - 本地 OCR 识别作者、著作权人、登记号",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=16"
+  }
+}
