@@ -146,7 +146,7 @@ app.get('/api/download/:filename', (req, res) => {
 });
 
 app.get('/api/template', (req, res) => {
-  res.download(path.join(__dirname, 'public', 'template.csv'), 'SDS_template.csv');
+  res.download(path.join(__dirname, 'public', 'template.xlsx'), 'SDS_template.xlsx');
 });
 
 const PORT = process.env.PORT || 3000;

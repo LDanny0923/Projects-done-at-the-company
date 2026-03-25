@@ -6,12 +6,58 @@ const {
 
 // Ask Claude to fill in all SDS fields based on product info
 async function askClaude(client, productInfo) {
-  const prompt = `You are an expert in chemical safety data sheets (SDS). Based on the product information below, generate all required SDS fields in JSON format.
+  // Build scenario-specific instructions
+  const section2Mode = productInfo.section2_mode || 'ai';
+  const section3Mode = productInfo.section3_mode || 'ai_research';
 
-The input data may use non-standard field names, Chinese column names, abbreviations, or any other naming conventions. Please intelligently interpret the provided data and map it to the correct SDS fields regardless of how the columns are named.
+  let section2Instruction = '';
+  if (section2Mode === 'supplier' && productInfo.section2_text) {
+    section2Instruction = `
+SECTION 2 SOURCE (use this supplier-provided content directly to fill hazard fields, translate/format as needed):
+"""
+${productInfo.section2_text}
+"""`;
+  } else if (productInfo.components_description) {
+    section2Instruction = `
+SECTION 2: Generate hazard information based on the following composition:
+${productInfo.components_description}`;
+  }
 
-Product Information:
+  let section3Instruction = '';
+  if (section3Mode === 'supplier' && productInfo.section3_text) {
+    section3Instruction = `
+SECTION 3 SOURCE (use this supplier-provided composition table directly, extract component/percentage/CAS):
+"""
+${productInfo.section3_text}
+"""`;
+  } else if (section3Mode === 'info' && productInfo.components_description) {
+    section3Instruction = `
+SECTION 3: Use this composition info. Fill in CAS numbers based on your knowledge:
+${productInfo.components_description}`;
+  } else {
+    section3Instruction = `
+SECTION 3: Research and provide typical chemical composition for this product type based on its name and category.`;
+  }
+
+  let appearanceInstruction = '';
+  if (productInfo.appearance_state || productInfo.appearance_color) {
+    const state = productInfo.appearance_state || '';
+    const color = productInfo.appearance_color || '';
+    appearanceInstruction = `
+SECTION 9 APPEARANCE: Use exactly these user-provided values:
+- appearance field: "${state}${color ? ', ' + color : ''}"
+- colour field: "${color || 'N/A'}"`;
+  }
+
+  const prompt = `You are an expert in chemical safety data sheets (SDS). Generate all required SDS fields in JSON format based on the product information and instructions below.
+
+The input data may use non-standard field names, Chinese column names, or abbreviations. Intelligently interpret and map all provided data to the correct SDS fields.
+
+PRODUCT INFORMATION:
 ${JSON.stringify(productInfo, null, 2)}
+${section2Instruction}
+${section3Instruction}
+${appearanceInstruction}
 
 Return a JSON object with these exact keys (use "N/A" if not applicable, never leave empty):
 {

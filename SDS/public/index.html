@@ -104,6 +104,17 @@
 
   .back-link { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; color: #4f46e5; cursor: pointer; margin-bottom: 20px; background: none; border: none; font-weight: 600; }
   .back-link:hover { text-decoration: underline; }
+
+  /* Scenario selector */
+  .scenario-selector { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }
+  .radio-option { display: flex; align-items: flex-start; gap: 8px; cursor: pointer; padding: 10px 14px; border: 1px solid #e5e7eb; border-radius: 8px; transition: all 0.15s; }
+  .radio-option:hover { border-color: #a5b4fc; background: #fafafe; }
+  .radio-option input[type=radio] { margin-top: 2px; accent-color: #4f46e5; }
+  .radio-option input[type=radio]:checked + .radio-label { color: #4f46e5; }
+  .radio-label { font-size: 14px; font-weight: 600; color: #374151; }
+  .radio-desc { font-weight: 400; color: #6b7280; font-size: 13px; }
+  .sync-hint { font-size: 11px; color: #4f46e5; cursor: pointer; margin-left: 6px; font-weight: 400; }
+  .sync-hint:hover { text-decoration: underline; }
 </style>
 </head>
 <body>
@@ -130,16 +141,16 @@
             <div class="upload-text" style="margin-top:4px">支持 .csv / .xlsx / .xls（列名格式不限）</div>
             <div class="file-name" id="fileName"></div>
           </div>
-          <a href="/api/template" class="template-link">⬇ 下载 CSV 模板</a>
+          <a href="/api/template" class="template-link">⬇ 下载 Excel 模板（含填写说明）</a>
         </div>
       </div>
 
       <!-- 手动填写 Tab -->
       <div id="tab-manual" class="tab-panel">
-        <div class="section-title">基本信息</div>
+        <div class="section-title">第一部分 · 基本信息</div>
         <div class="form-row">
           <div class="form-group">
-            <label>产品名称<span class="required">*</span></label>
+            <label>产品名称（前台标题）<span class="required">*</span></label>
             <input type="text" id="f_product_name" placeholder="如：Golf Ball Line Marker Kit">
           </div>
           <div class="form-group">
@@ -153,47 +164,110 @@
             <input type="date" id="f_issue_date">
           </div>
           <div class="form-group">
-            <label>推荐用途</label>
-            <input type="text" id="f_recommended_use" placeholder="如：Painting and marking">
+            <label>产品用途</label>
+            <input type="text" id="f_recommended_use" placeholder="如空则AI自动推断">
           </div>
         </div>
-        <div class="section-title">供应商信息</div>
         <div class="form-row">
           <div class="form-group">
-            <label>公司名称<span class="required">*</span></label>
+            <label>账号公司名称<span class="required">*</span></label>
             <input type="text" id="f_company_name" placeholder="如：Example Co. Ltd">
           </div>
           <div class="form-group">
             <label>联系电话<span class="required">*</span></label>
-            <input type="text" id="f_telephone" placeholder="如：19966180956">
+            <input type="text" id="f_telephone" placeholder="如：19966180956" oninput="syncEmergencyPhone()">
           </div>
         </div>
         <div class="form-row">
           <div class="form-group">
-            <label>紧急联系电话<span class="required">*</span></label>
+            <label>
+              紧急联系电话<span class="required">*</span>
+              <span class="sync-hint" id="syncHint" onclick="forceSync()" title="点击同步">（同联系电话）</span>
+            </label>
             <input type="text" id="f_emergency_phone" placeholder="如：19966180956">
           </div>
           <div></div>
         </div>
         <div class="form-row full">
           <div class="form-group">
-            <label>公司地址<span class="required">*</span></label>
+            <label>账号公司地址<span class="required">*</span></label>
             <input type="text" id="f_company_address" placeholder="如：Room 606, No. 27, Guangjin Road, Dongguan, China">
           </div>
         </div>
-        <div class="section-title">危险品信息</div>
-        <div class="form-row full">
+
+        <div class="section-title">第二部分 · 危险识别信息来源</div>
+        <div class="scenario-selector" id="s2-selector">
+          <label class="radio-option">
+            <input type="radio" name="s2mode" value="supplier" onchange="updateS2Mode()">
+            <span class="radio-label">供应商有SDS报告 <span class="radio-desc">— 粘贴第二部分原文，AI直接提取</span></span>
+          </label>
+          <label class="radio-option">
+            <input type="radio" name="s2mode" value="ai" checked onchange="updateS2Mode()">
+            <span class="radio-label">只有成分信息 <span class="radio-desc">— AI根据成分生成危险信息</span></span>
+          </label>
+        </div>
+        <div id="s2-supplier" style="display:none" class="form-row full">
           <div class="form-group">
-            <label>危险等级<span class="required">*</span></label>
-            <input type="text" id="f_hazard_class" placeholder="如：Flammable liquid Category 3">
-            <div class="field-hint">参考 29 CFR 1910.1200 分类，AI 会据此生成完整危险描述</div>
+            <label>粘贴供应商SDS第二部分内容</label>
+            <textarea id="f_section2_text" style="min-height:120px" placeholder="粘贴供应商SDS报告中的第二部分（危险识别）原文..."></textarea>
           </div>
         </div>
+
+        <div class="section-title">第三部分 · 成分信息来源</div>
+        <div class="scenario-selector" id="s3-selector">
+          <label class="radio-option">
+            <input type="radio" name="s3mode" value="supplier" onchange="updateS3Mode()">
+            <span class="radio-label">供应商有SDS报告 <span class="radio-desc">— 粘贴成分表原文，AI提取</span></span>
+          </label>
+          <label class="radio-option">
+            <input type="radio" name="s3mode" value="info" onchange="updateS3Mode()">
+            <span class="radio-label">有成分信息 <span class="radio-desc">— AI自动补充CAS号</span></span>
+          </label>
+          <label class="radio-option">
+            <input type="radio" name="s3mode" value="ai_research" checked onchange="updateS3Mode()">
+            <span class="radio-label">无成分信息 <span class="radio-desc">— AI根据产品名称自行检索</span></span>
+          </label>
+        </div>
+        <div id="s3-supplier" style="display:none" class="form-row full">
+          <div class="form-group">
+            <label>粘贴供应商SDS第三部分成分表</label>
+            <textarea id="f_section3_text" style="min-height:100px" placeholder="粘贴供应商SDS中成分、比例、CAS号等内容..."></textarea>
+          </div>
+        </div>
+        <div id="s3-info" style="display:none" class="form-row full">
+          <div class="form-group">
+            <label>成分描述</label>
+            <textarea id="f_components_description" placeholder="如：Red pigment 5%, Blue pigment 45%, Yellow pigment 20%（AI会自动匹配CAS号）"></textarea>
+          </div>
+        </div>
+
+        <div class="section-title">第九部分 · 外观信息（物理性质）</div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>外观状态</label>
+            <select id="f_appearance_state">
+              <option value="">— AI自动判断 —</option>
+              <option value="Solid">Solid（固体）</option>
+              <option value="Liquid">Liquid（液体）</option>
+              <option value="Powder">Powder（粉末）</option>
+              <option value="Cream">Cream（膏状）</option>
+              <option value="Gel">Gel（凝胶）</option>
+              <option value="Gas">Gas（气体）</option>
+              <option value="Aerosol">Aerosol（气雾）</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>颜色</label>
+            <input type="text" id="f_appearance_color" placeholder="如：Red / Colorful / Colorless / White">
+            <div class="field-hint">单色写英文颜色，多色写 Colorful，透明写 Colorless</div>
+          </div>
+        </div>
+
+        <div class="section-title">其他（可选）</div>
         <div class="form-row full">
           <div class="form-group">
-            <label>成分描述<span class="required">*</span></label>
-            <textarea id="f_components_description" placeholder="如：Contains marker pens with pigment inks: Red pigment 5%, Blue pigment 45%"></textarea>
-            <div class="field-hint">描述主要化学成分及大致比例，AI 会生成 CAS 号等详细信息</div>
+            <label>危险等级（可留空让AI推断）</label>
+            <input type="text" id="f_hazard_class" placeholder="如：Flammable liquid Category 3，留空AI会根据成分自动判断">
           </div>
         </div>
       </div>
@@ -291,7 +365,7 @@ async function requestPreview() {
       const required = [
         ['f_product_name','产品名称'],['f_brand','品牌名称'],['f_issue_date','发布日期'],
         ['f_company_name','公司名称'],['f_telephone','联系电话'],['f_emergency_phone','紧急联系电话'],
-        ['f_company_address','公司地址'],['f_hazard_class','危险等级'],['f_components_description','成分描述'],
+        ['f_company_address','公司地址'],
       ];
       for (const [id, name] of required) {
         if (!document.getElementById(id).value.trim()) {
@@ -299,6 +373,9 @@ async function requestPreview() {
           return showStatus('status-input', 'error', `请填写「${name}」`);
         }
       }
+      const s2mode = document.querySelector('input[name="s2mode"]:checked').value;
+      const s3mode = document.querySelector('input[name="s3mode"]:checked').value;
+
       const payload = {
         product_name: document.getElementById('f_product_name').value.trim(),
         brand: document.getElementById('f_brand').value.trim(),
@@ -309,7 +386,14 @@ async function requestPreview() {
         emergency_phone: document.getElementById('f_emergency_phone').value.trim(),
         company_address: document.getElementById('f_company_address').value.trim(),
         hazard_class: document.getElementById('f_hazard_class').value.trim(),
-        components_description: document.getElementById('f_components_description').value.trim(),
+        appearance_state: document.getElementById('f_appearance_state').value,
+        appearance_color: document.getElementById('f_appearance_color').value.trim(),
+        section2_mode: s2mode,
+        section2_text: s2mode === 'supplier' ? document.getElementById('f_section2_text').value.trim() : '',
+        section3_mode: s3mode,
+        section3_text: s3mode === 'supplier' ? document.getElementById('f_section3_text').value.trim() : '',
+        components_description: s3mode === 'info' ? document.getElementById('f_components_description').value.trim() :
+                                s2mode === 'ai' ? document.getElementById('f_components_description')?.value?.trim() || '' : '',
       };
       res = await fetch('/api/preview', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
     }
@@ -598,6 +682,33 @@ function hideStatus(id) {
 }
 function escHtml(s) { return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
 function escAttr(s) { return s.replace(/"/g,'&quot;').replace(/'/g,'&#39;'); }
+
+// 场景选择器切换
+function updateS2Mode() {
+  const mode = document.querySelector('input[name="s2mode"]:checked').value;
+  document.getElementById('s2-supplier').style.display = mode === 'supplier' ? 'block' : 'none';
+}
+function updateS3Mode() {
+  const mode = document.querySelector('input[name="s3mode"]:checked').value;
+  document.getElementById('s3-supplier').style.display = mode === 'supplier' ? 'block' : 'none';
+  document.getElementById('s3-info').style.display = mode === 'info' ? 'block' : 'none';
+}
+
+// 紧急电话同步
+function syncEmergencyPhone() {
+  const tel = document.getElementById('f_telephone').value;
+  const em = document.getElementById('f_emergency_phone');
+  if (!em._edited) em.value = tel;
+}
+function forceSync() {
+  const tel = document.getElementById('f_telephone').value;
+  document.getElementById('f_emergency_phone').value = tel;
+  document.getElementById('f_emergency_phone')._edited = false;
+}
+document.addEventListener('DOMContentLoaded', () => {
+  const em = document.getElementById('f_emergency_phone');
+  if (em) em.addEventListener('input', () => { em._edited = true; });
+});
 
 // 让 full-col 字段跨两列
 document.head.insertAdjacentHTML('beforeend', `<style>
