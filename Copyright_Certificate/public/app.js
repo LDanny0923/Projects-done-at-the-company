@@ -735,6 +735,12 @@ function stripRegistrationNoise(value) {
     .replace(/\s+/g, "")
     .toUpperCase();
 
+  // 软件著作权登记号格式：20XXSR\d+，截断后面多余的汉字（如"根据"）
+  const swMatch = normalized.match(/^(20\d{2}SR\d+)/);
+  if (swMatch?.[1]) {
+    return swMatch[1];
+  }
+
   // 修正常见的OCR错误：BEEFE、BEEF、BEE、BEFE 等都是"黔作登字"的误识别
   normalized = normalized
     .replace(/^[吟岑]\s*作登字/u, "黔作登字")
