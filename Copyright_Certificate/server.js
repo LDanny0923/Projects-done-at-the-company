@@ -2,7 +2,7 @@ const http = require("http");
 const fs = require("fs");
 const path = require("path");
 
-const HOST = "127.0.0.1";
+const HOST = process.env.HOST || "0.0.0.0";
 const PORT = Number(process.env.PORT || 4173);
 // pkg 打包模式下用 exe 所在目录，普通 node 模式用 __dirname
 const BASE_DIR = process.pkg ? path.dirname(process.execPath) : __dirname;
