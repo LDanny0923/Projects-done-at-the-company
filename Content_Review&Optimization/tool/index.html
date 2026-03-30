@@ -590,7 +590,8 @@ function getMediaType(file) {
 }
 
 // Resize image if too large before sending to API
-function resizeAndEncode(file, maxPx = 1200) {
+// quality 参数由外部传��，图片多时自动降质
+function resizeAndEncode(file, maxPx = 900, quality = 0.75) {
   return new Promise((resolve) => {
     const img = new Image();
     const url = URL.createObjectURL(file);
@@ -601,7 +602,7 @@ function resizeAndEncode(file, maxPx = 1200) {
       canvas.width  = Math.round(img.width  * scale);
       canvas.height = Math.round(img.height * scale);
       canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
-      const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
+      const dataUrl = canvas.toDataURL('image/jpeg', quality);
       resolve({
         data: dataUrl.split(',')[1],
         mediaType: 'image/jpeg',
@@ -1398,13 +1399,17 @@ document.getElementById('analyzeBtn').addEventListener('click', async () => {
     encodedProducts.length = 0;
     const encodedCompetitors = [];
 
+    // 图片多时自动降质：≤4张用 900px/0.75，5-7张用 800px/0.65，>7张用 700px/0.6
+    const total = productFiles.length;
+    const [maxPx, quality] = total <= 4 ? [900, 0.75] : total <= 7 ? [800, 0.65] : [700, 0.60];
+
     for (const f of productFiles) {
-      const imgData = await resizeAndEncode(f);
+      const imgData = await resizeAndEncode(f, maxPx, quality);
       specIssueMap[f.name] = checkSpecs(imgData);
       encodedProducts.push(imgData);
     }
     for (const f of competitorFiles) {
-      encodedCompetitors.push(await resizeAndEncode(f));
+      encodedCompetitors.push(await resizeAndEncode(f, maxPx, quality));
     }
 
     // Step 2-5: Claude analysis + spell check (并行)
