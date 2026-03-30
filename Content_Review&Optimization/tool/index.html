@@ -343,6 +343,70 @@
     display: none;
   }
 
+  /* Style guide */
+  .style-guide {
+    background: linear-gradient(135deg, #f5f3ff, #fdf2ff);
+    border: 1px solid #d8b4fe;
+    border-radius: 10px;
+    padding: 16px 20px;
+    margin-bottom: 16px;
+  }
+  .style-guide-title { font-size: 14px; font-weight: 600; color: #6c5ce7; margin-bottom: 10px; }
+  .color-chips { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+  .color-chip {
+    display: flex; align-items: center; gap: 6px;
+    background: #fff; border: 1px solid #e0e0e0;
+    border-radius: 20px; padding: 4px 10px; font-size: 12px;
+  }
+  .color-dot { width: 14px; height: 14px; border-radius: 50%; border: 1px solid rgba(0,0,0,.1); flex-shrink: 0; }
+  .style-guide-info { font-size: 12px; color: #636e72; line-height: 1.7; }
+
+  /* Color info tag */
+  .color-info-bar {
+    display: flex; gap: 8px; flex-wrap: wrap;
+    margin: 6px 0 10px;
+  }
+  .color-tag {
+    font-size: 11px; padding: 2px 8px;
+    border-radius: 20px; border: 1px solid #e0e0e0;
+    background: #f8f9fa; color: #636e72;
+  }
+
+  /* AI optimization */
+  .opt-section {
+    margin-top: 14px;
+    padding-top: 14px;
+    border-top: 1px dashed #e0e0e0;
+  }
+  .opt-btn {
+    padding: 8px 18px;
+    background: linear-gradient(135deg, #6c5ce7, #a29bfe);
+    color: #fff; border: none; border-radius: 8px;
+    font-size: 13px; font-weight: 600; cursor: pointer;
+    transition: opacity .2s;
+  }
+  .opt-btn:hover:not(:disabled) { opacity: .85; }
+  .opt-btn:disabled { background: #b2bec3; cursor: not-allowed; }
+  .opt-compare {
+    display: flex; gap: 12px; margin-top: 14px;
+  }
+  .opt-img-col { flex: 1; min-width: 0; }
+  .opt-img-label {
+    font-size: 11px; font-weight: 600; color: #636e72;
+    text-align: center; margin-bottom: 6px; text-transform: uppercase; letter-spacing: .5px;
+  }
+  .opt-img-col img { width: 100%; border-radius: 8px; border: 1px solid #e0e0e0; display: block; }
+  .opt-loading { text-align: center; padding: 20px; color: #a29bfe; font-size: 13px; }
+  .opt-error { font-size: 12px; color: #e17055; margin-top: 8px; }
+  .opt-download-btn {
+    display: block; margin-top: 8px; text-align: center;
+    padding: 6px; border: 1px solid #6c5ce7; border-radius: 6px;
+    color: #6c5ce7; font-size: 12px; font-weight: 600;
+    text-decoration: none; cursor: pointer; background: transparent;
+    width: 100%;
+  }
+  .opt-download-btn:hover { background: #f5f3ff; }
+
   /* Responsive */
   @media (max-width: 600px) {
     .img-result-body.open { flex-direction: column; }
@@ -454,6 +518,7 @@ const SPELL_MODEL = "gemini-2.5-flash";
 let productFiles = [];
 let competitorFiles = [];
 let analysisResult = null;
+let encodedProducts = [];
 
 // ─── Upload Logic ─────────────────────────────────────────────────────────────
 function setupUploadZone(zoneId, inputId, previewId, filesArray) {
@@ -664,14 +729,34 @@ async function callClaude(productImgs, competitorImgs) {
 
   const userPrompt = `请对以下产品图片进行全面的质量检测分析。
 
-**固定检测流程（必须覆盖以下所有模块）：**
+**请逐一分析每张图片，覆盖以下所有模块：**
 
-1. **文案语法检测**：识别图片中所有英文文字，检查语法/拼写/标点错误，给出标准用语建议
-2. **主图合规检测**（仅针对文件名含"MAIN"的图）：背景是否纯白、产品是否占画面85%以上、是否有多余水印/文字
-3. **色差一致性**：对比所有图片，分析同一产品在不同图片中颜色是否统一
-4. **比例一致性**：检测各图片中产品占画面比例是否一致，产品尺寸展示是否合理
-5. **整体优化建议**：背景、排版、色彩系统、艺术字等方面的改进建议
-${hasCompetitor ? '6. **竞品对比**：对比竞品图片，找出差距和可借鉴之处' : ''}
+1. **文案语法检测**：识别图片中所有英文文字，检查语法/拼写/标点/大小写错误，给出完整修正建议
+
+2. **主图合规检测**（仅针对文件名含"MAIN"的图）：
+   - 背景色判断：是否接近纯白（RGB≈255,255,255），若不是请描述实际背景色
+   - 产品占画面比例估算（给出具体百分比，如"约70%"）
+   - 是否有水印、道具、多余��字
+
+3. **色彩分析**（每张图单独分析）：
+   - 产品主色调描述（如"深蓝色 #1a3a5c"或"米白色"）
+   - 背景色描述
+   - 整体色温（冷/暖/中性）
+   - 图片与其他图片的色差是否明显
+
+4. **构图与比例**：
+   - 估算产品在画面中的占比百分比
+   - 产品角度与展示方式评价
+   - 与其他图片的产品大小是否统一
+
+5. **视觉优化建议**（针对每张图给出具体可执行的方向）：
+   - 背景优化：如何改进背景（纯化/场景化/渐变等）
+   - 色彩增强：具体调整方向（提亮/加饱和度/统一色温等）
+   - 文案艺术字：字体风格、颜色、排版建议
+   - 构图改进：裁剪比例、产品角度、留白建议
+
+6. **跨图整体风格规范建议**：统一色系（给出推荐的2-3个主色调色值）、统一产品展示比例、统一背景风格
+${hasCompetitor ? '7. **竞品对比**：对比竞品图片，找出差距和可借鉴之处' : ''}
 
 **请以纯JSON格式输出，不要包含任何其他文字：**
 {
@@ -681,26 +766,38 @@ ${hasCompetitor ? '6. **竞品对比**：对比竞品图片，找出差距和可
       "type": "MAIN或PT01等",
       "score": 0到100的整数,
       "extracted_text": "图片中识别到的所有文字，无则为空字符串",
+      "color_info": {
+        "product_color": "产品主色调描述",
+        "background_color": "背景色描述",
+        "color_temp": "冷色/暖色/中性",
+        "product_ratio": "产品占画面比例，如75%"
+      },
       "issues": [
         {
           "module": "检测模块名",
           "severity": "error或warning或info",
-          "description": "问题的具体描述（中文，要具体）",
-          "suggestion": "优化建议（中文，要可操作）"
+          "description": "问题的具体描述（中文，要具体，包含数值）",
+          "suggestion": "优化建议（中文，要可操作，给出具体方向）"
         }
-      ]
+      ],
+      "optimization_prompt": "用英文写一段给AI图像生成模型的优化指令，描述如何优化这张图片，包括背景、色彩、构图等具体参数，50字以内"
     }
   ],
   "cross_image_analysis": {
     "color_consistency": {
       "score": 0到100,
-      "issues": ["具体问题描述"],
+      "issues": ["具体问题描述，含图片名称对比"],
       "suggestions": ["具体建议"]
     },
     "proportion_consistency": {
       "score": 0到100,
-      "issues": ["具体问题描述"],
+      "issues": ["具体问题描述，含各图占比数值"],
       "suggestions": ["具体建议"]
+    },
+    "style_guide": {
+      "recommended_colors": ["推荐主色1（含色值）", "推荐主色2（含色值）"],
+      "recommended_ratio": "建议统一产品占比",
+      "background_style": "建议背景风格描述"
     }
   },
   "competitor_comparison": {
@@ -851,6 +948,57 @@ function truncateText(ctx, text, maxW) {
   return text + '...';
 }
 
+// ─── AI Image Optimization ────────────────────────────────────────────────────
+async function generateOptimizedImage(imgData, optimizationPrompt) {
+  const dataUrl = `data:${imgData.mediaType};base64,${imgData.data}`;
+
+  const systemInstruction = `You are a professional Amazon product photo retoucher.
+Optimize the provided product image based on the instructions.
+Output ONLY the optimized image, no text.`;
+
+  const userText = optimizationPrompt ||
+    `Optimize this Amazon product image: ensure pure white background (#FFFFFF),
+enhance product color vibrancy and sharpness, center the product to occupy 85%+ of frame,
+remove any watermarks or distracting elements. Keep product authentic appearance.`;
+
+  const res = await fetch(`${SPELL_BASE}/chat/completions`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${SPELL_KEY}` },
+    body: JSON.stringify({
+      model: 'gemini-2.5-flash-image',
+      max_tokens: 4096,
+      messages: [
+        { role: 'system', content: systemInstruction },
+        {
+          role: 'user',
+          content: [
+            { type: 'image_url', image_url: { url: dataUrl } },
+            { type: 'text', text: userText }
+          ]
+        }
+      ]
+    })
+  });
+
+  if (!res.ok) throw new Error(`图像生成 API 错误 ${res.status}: ${await res.text()}`);
+  const data = await res.json();
+  const content = data.choices?.[0]?.message?.content;
+
+  // 解析返回的图片（可能是数组或字符串）
+  if (Array.isArray(content)) {
+    const imgBlock = content.find(c => c.type === 'image_url');
+    if (imgBlock) return imgBlock.image_url?.url;
+  }
+  if (typeof content === 'string') {
+    // markdown 格式 ![](url)
+    const md = content.match(/!\[.*?\]\((data:image[^)]+)\)/);
+    if (md) return md[1];
+    // 直接 data URL
+    if (content.startsWith('data:image')) return content;
+  }
+  throw new Error('模型未返回图片，该模型可能不支持图像输出');
+}
+
 // ─── Render Results ───────────────────────────────────────────────────────────
 function renderResults(result, specIssueMap) {
   // Merge spec issues into Claude results
@@ -890,6 +1038,16 @@ function renderResults(result, specIssueMap) {
 
     const div = document.createElement('div');
     div.className = 'img-result';
+
+    const colorInfo = imgData.color_info || {};
+    const colorInfoHtml = (colorInfo.product_color || colorInfo.background_color || colorInfo.product_ratio) ? `
+      <div class="color-info-bar">
+        ${colorInfo.product_color ? `<span class="color-tag">产品色：${colorInfo.product_color}</span>` : ''}
+        ${colorInfo.background_color ? `<span class="color-tag">背景：${colorInfo.background_color}</span>` : ''}
+        ${colorInfo.color_temp ? `<span class="color-tag">${colorInfo.color_temp}</span>` : ''}
+        ${colorInfo.product_ratio ? `<span class="color-tag">占比：${colorInfo.product_ratio}</span>` : ''}
+      </div>` : '';
+
     div.innerHTML = `
       <div class="img-result-header">
         ${previewUrl ? `<img class="img-thumb" src="${previewUrl}">` : ''}
@@ -903,6 +1061,7 @@ function renderResults(result, specIssueMap) {
           ${imgData.extracted_text ? `<div class="img-extracted-text">识别文字：${imgData.extracted_text}</div>` : ''}
         </div>
         <div class="issues-list">
+          ${colorInfoHtml}
           ${imgData.issues.length === 0
             ? '<div style="color:#00b894;padding:12px">✓ 该图片未发现问题</div>'
             : imgData.issues.map(iss => `
@@ -914,15 +1073,73 @@ function renderResults(result, specIssueMap) {
                 </div>
               </div>`).join('')
           }
+          <div class="opt-section">
+            <button class="opt-btn">✨ AI 生成优化图</button>
+            <div class="opt-error" style="display:none"></div>
+            <div class="opt-compare" style="display:none">
+              <div class="opt-img-col">
+                <div class="opt-img-label">原图</div>
+                ${previewUrl ? `<img src="${previewUrl}">` : ''}
+              </div>
+              <div class="opt-img-col opt-generated-col">
+                <div class="opt-img-label">AI 优化版</div>
+                <div class="opt-loading">生成中，请稍候...</div>
+                <img style="display:none">
+                <button class="opt-download-btn" style="display:none">⬇️ 下载优化图</button>
+              </div>
+            </div>
+          </div>
         </div>
       </div>`;
 
+    // 展开/折叠
     const header = div.querySelector('.img-result-header');
     const body   = div.querySelector('.img-result-body');
     const chev   = div.querySelector('.chevron');
     header.addEventListener('click', () => {
       body.classList.toggle('open');
       chev.classList.toggle('open');
+    });
+
+    // AI 优化图按钮
+    const optBtn      = div.querySelector('.opt-btn');
+    const optCompare  = div.querySelector('.opt-compare');
+    const optLoading  = div.querySelector('.opt-loading');
+    const optImg      = div.querySelector('.opt-generated-col img');
+    const optDl       = div.querySelector('.opt-download-btn');
+    const optError    = div.querySelector('.opt-error');
+    const encodedImg  = encodedProducts.find(e => e.name === imgData.filename);
+
+    optBtn.addEventListener('click', async () => {
+      optBtn.disabled = true;
+      optBtn.textContent = '生成中...';
+      optCompare.style.display = 'flex';
+      optLoading.style.display = 'block';
+      optImg.style.display = 'none';
+      optDl.style.display = 'none';
+      optError.style.display = 'none';
+
+      try {
+        const url = await generateOptimizedImage(encodedImg, imgData.optimization_prompt);
+        optLoading.style.display = 'none';
+        optImg.src = url;
+        optImg.style.display = 'block';
+        optDl.style.display = 'block';
+        optDl.onclick = () => {
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = imgData.filename.replace(/\.[^.]+$/, '_optimized.jpg');
+          a.click();
+        };
+        optBtn.textContent = '✨ 重新生成';
+      } catch (e) {
+        optLoading.style.display = 'none';
+        optError.style.display = 'block';
+        optError.textContent = '生成失败：' + e.message;
+        optBtn.textContent = '✨ AI 生成优化图';
+      } finally {
+        optBtn.disabled = false;
+      }
     });
 
     container.appendChild(div);
@@ -932,7 +1149,8 @@ function renderResults(result, specIssueMap) {
   const cross = result.cross_image_analysis || {};
   const crossEl = document.getElementById('crossAnalysis');
   crossEl.innerHTML = renderCrossSection('色差一致性', cross.color_consistency) +
-                      renderCrossSection('产品比例一致性', cross.proportion_consistency);
+                      renderCrossSection('产品比例一致性', cross.proportion_consistency) +
+                      renderStyleGuide(cross.style_guide);
 
   // Competitor
   const comp = result.competitor_comparison || {};
@@ -951,6 +1169,24 @@ function renderResults(result, specIssueMap) {
   }
 
   document.getElementById('downloadBtn').style.display = 'inline-block';
+}
+
+function renderStyleGuide(guide) {
+  if (!guide) return '';
+  const colors = guide.recommended_colors || [];
+  const chips = colors.map(c => {
+    const hex = c.match(/#[0-9a-fA-F]{3,6}/)?.[0] || '#999';
+    return `<div class="color-chip"><div class="color-dot" style="background:${hex}"></div>${c}</div>`;
+  }).join('');
+  return `
+    <div class="style-guide">
+      <div class="style-guide-title">📐 视觉规范建议</div>
+      ${chips ? `<div class="color-chips">${chips}</div>` : ''}
+      <div class="style-guide-info">
+        ${guide.recommended_ratio ? `<div>建议产品占比：${guide.recommended_ratio}</div>` : ''}
+        ${guide.background_style ? `<div>背景风格：${guide.background_style}</div>` : ''}
+      </div>
+    </div>`;
 }
 
 function renderCrossSection(title, data) {
@@ -1089,7 +1325,7 @@ document.getElementById('analyzeBtn').addEventListener('click', async () => {
     // Step 1: Encode & check specs
     setStep(1);
     const specIssueMap = {};
-    const encodedProducts    = [];
+    encodedProducts.length = 0;
     const encodedCompetitors = [];
 
     for (const f of productFiles) {
