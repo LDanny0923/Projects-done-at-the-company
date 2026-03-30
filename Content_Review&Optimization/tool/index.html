@@ -38,6 +38,20 @@
     font-weight: 600;
     letter-spacing: .5px;
   }
+  #resetBtn {
+    margin-left: auto;
+    padding: 7px 16px;
+    background: transparent;
+    border: 1px solid #dfe6e9;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 500;
+    color: #636e72;
+    cursor: pointer;
+    transition: all .2s;
+    display: none;
+  }
+  #resetBtn:hover { border-color: #e17055; color: #e17055; background: #fff5f5; }
 
   /* ── 两栏布局 ── */
   .app-layout {
@@ -589,6 +603,7 @@
 <header>
   <div class="logo">🔍 图片检测工具</div>
   <span class="tag">AI POWERED</span>
+  <button id="resetBtn" onclick="resetAll()">↩ 重新开始</button>
 </header>
 
 <div class="app-layout">
@@ -1316,6 +1331,7 @@ function renderResults(result, specIssueMap) {
 
   document.getElementById('emptyState').style.display = 'none';
   document.getElementById('resultSection').style.display = 'block';
+  document.getElementById('resetBtn').style.display = 'inline-block';
   switchTab('images'); // 每次新结果都回到第一个 tab
 
   // Overall score
@@ -1718,6 +1734,42 @@ document.getElementById('downloadBtn').addEventListener('click', downloadReport)
 function toggleLeftPanel() {
   document.getElementById('leftPanel').classList.toggle('collapsed');
   document.getElementById('panelDivider').classList.toggle('collapsed');
+}
+
+// ─── 重新开始 ─────────────────────────────────────────────────────────────────
+function resetAll() {
+  // 清空状态
+  productFiles.length = 0;
+  competitorFiles.length = 0;
+  encodedProducts.length = 0;
+  analysisResult = null;
+
+  // 清空预览和文件输入
+  document.getElementById('productPreview').innerHTML = '';
+  document.getElementById('competitorPreview').innerHTML = '';
+  document.getElementById('productInput').value = '';
+  document.getElementById('competitorInput').value = '';
+
+  // 隐藏结果 / 进度 / 错误，显示空状态
+  document.getElementById('resultSection').style.display = 'none';
+  document.getElementById('progressSection').style.display = 'none';
+  document.getElementById('errorBox').style.display = 'none';
+  document.getElementById('emptyState').style.display = 'flex';
+  document.getElementById('downloadBtn').style.display = 'none';
+  document.getElementById('resetBtn').style.display = 'none';
+
+  // 恢复检测按钮
+  const btn = document.getElementById('analyzeBtn');
+  btn.disabled = true;
+  btn.textContent = '开始 AI 检测';
+
+  // 展开左侧面板
+  document.getElementById('leftPanel').classList.remove('collapsed');
+  document.getElementById('panelDivider').classList.remove('collapsed');
+
+  // 滚回顶部
+  document.querySelector('.right-panel').scrollTop = 0;
+  document.getElementById('leftPanel').scrollTop = 0;
 }
 
 // ─── Tab 切换 ─────────────────────────────────────────────────────────────────
