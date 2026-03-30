@@ -1578,23 +1578,32 @@ document.getElementById('analyzeBtn').addEventListener('click', async () => {
     const encodedCompetitors = [];
 
     // 根据图片数量控制总请求体：目标每张图 base64 后 < 80KB
-    // ≤3张: 1000px/0.80  4-5张: 800px/0.70  6-7张: 600px/0.60  >7张: 500px/0.55
+    // ≤3张: 800px/0.70  4-5张: 700px/0.65  6-7张: 550px/0.58  >7张: 450px/0.52
     const total = productFiles.length;
-    const [maxPx, quality] = total <= 3 ? [1000, 0.80]
-                           : total <= 5 ? [800,  0.70]
-                           : total <= 7 ? [600,  0.60]
-                           :              [500,  0.55];
+    let [maxPx, quality] = total <= 3 ? [800,  0.70]
+                         : total <= 5 ? [700,  0.65]
+                         : total <= 7 ? [550,  0.58]
+                         :              [450,  0.52];
 
-    for (const f of productFiles) {
-      const imgData = await resizeAndEncode(f, maxPx, quality);
-      specIssueMap[f.name] = checkSpecs(imgData);
-      encodedProducts.push(imgData);
-    }
-    for (const f of competitorFiles) {
-      encodedCompetitors.push(await resizeAndEncode(f, maxPx, quality));
-    }
+    const encodeAll = async (px, q) => {
+      encodedProducts.length = 0;
+      encodedCompetitors.length = 0;
+      for (const f of productFiles)    encodedProducts.push(await resizeAndEncode(f, px, q));
+      for (const f of competitorFiles) encodedCompetitors.push(await resizeAndEncode(f, px, q));
+    };
 
-    const totalKB = Math.round(encodedProducts.reduce((s, i) => s + i.data.length * 0.75, 0) / 1024);
+    await encodeAll(maxPx, quality);
+    for (const f of productFiles) specIssueMap[f.name] = checkSpecs(encodedProducts[productFiles.indexOf(f)]);
+
+    // 若总体积仍超 300KB，自动降档再压一次
+    let totalKB = Math.round(encodedProducts.reduce((s, i) => s + i.data.length * 0.75, 0) / 1024);
+    if (totalKB > 300) {
+      maxPx = Math.round(maxPx * 0.7);
+      quality = Math.max(0.45, quality - 0.12);
+      await encodeAll(maxPx, quality);
+      for (const f of productFiles) specIssueMap[f.name] = checkSpecs(encodedProducts[productFiles.indexOf(f)]);
+      totalKB = Math.round(encodedProducts.reduce((s, i) => s + i.data.length * 0.75, 0) / 1024);
+    }
     console.log(`[压缩] ${total}张图片，${maxPx}px/${quality}质量，总计约 ${totalKB}KB`);
 
     // Step 2-5: Claude analysis + spell check (并行)
