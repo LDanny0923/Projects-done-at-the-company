@@ -779,8 +779,7 @@ ${hasCompetitor ? '7. **竞品对比**：对比竞品图片，找出差距和可
           "description": "问题的具体描述（中文，要具体，包含数值）",
           "suggestion": "优化建议（中文，要可操作，给出具体方向）"
         }
-      ],
-      "optimization_prompt": "用英文写一段给AI图像生成模型的优化指令，描述如何优化这张图片，包括背景、色彩、构图等具体参数，50字以内"
+      ]
     }
   ],
   "cross_image_analysis": {
@@ -854,8 +853,12 @@ ${hasCompetitor ? '7. **竞品对比**：对比竞品图片，找出差距和可
   const data = await resp.json();
   let text = data.content?.[0]?.text || '';
 
-  // Strip markdown code block if present
+  // 清洗：去掉代码块标记
   text = text.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '').trim();
+  // 清洗：提取最外层的 JSON 对象（防止前后有多余文字）
+  const start = text.indexOf('{');
+  const end   = text.lastIndexOf('}');
+  if (start !== -1 && end !== -1) text = text.slice(start, end + 1);
 
   return JSON.parse(text);
 }
@@ -949,6 +952,23 @@ function truncateText(ctx, text, maxW) {
 }
 
 // ─── AI Image Optimization ────────────────────────────────────────────────────
+function buildOptimizationPrompt(imgData) {
+  const parts = ['Optimize this Amazon product image:'];
+  const ci = imgData.color_info || {};
+  const errors = (imgData.issues || []).filter(i => i.severity === 'error').map(i => i.description);
+  const warns  = (imgData.issues || []).filter(i => i.severity === 'warning').map(i => i.description);
+
+  if (errors.length) parts.push('Fix these errors: ' + errors.slice(0, 3).join('; ') + '.');
+  if (warns.length)  parts.push('Address these issues: ' + warns.slice(0, 2).join('; ') + '.');
+  if (ci.background_color && !ci.background_color.toLowerCase().includes('white'))
+    parts.push('Make background pure white (#FFFFFF).');
+  if (ci.product_ratio) {
+    const pct = parseInt(ci.product_ratio);
+    if (pct && pct < 80) parts.push(`Increase product to occupy ~85% of frame (currently ${ci.product_ratio}).`);
+  }
+  parts.push('Enhance color vibrancy and sharpness. Keep product authentic appearance.');
+  return parts.join(' ');
+}
 async function generateOptimizedImage(imgData, optimizationPrompt) {
   const dataUrl = `data:${imgData.mediaType};base64,${imgData.data}`;
 
@@ -1120,7 +1140,7 @@ function renderResults(result, specIssueMap) {
       optError.style.display = 'none';
 
       try {
-        const url = await generateOptimizedImage(encodedImg, imgData.optimization_prompt);
+        const url = await generateOptimizedImage(encodedImg, buildOptimizationPrompt(imgData));
         optLoading.style.display = 'none';
         optImg.src = url;
         optImg.style.display = 'block';
