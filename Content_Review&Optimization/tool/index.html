@@ -862,20 +862,7 @@ async function callSpellAPI(messages, retries = 1) {
 }
 
 async function spellCheckImage(imgData) {
-  // OCR 只需要 400px，单独压缩以减小请求体
-  const smallData = await new Promise(resolve => {
-    const img = new Image();
-    img.onload = () => {
-      const scale = Math.min(1, 400 / Math.max(img.width, img.height));
-      const c = document.createElement('canvas');
-      c.width = Math.round(img.width * scale);
-      c.height = Math.round(img.height * scale);
-      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-      resolve(c.toDataURL('image/jpeg', 0.70).split(',')[1]);
-    };
-    img.src = `data:${imgData.mediaType};base64,${imgData.data}`;
-  });
-  const dataUrl = `data:image/jpeg;base64,${smallData}`;
+  const dataUrl = `data:${imgData.mediaType};base64,${imgData.data}`;
 
   // Step 1: OCR — 精确抄录，不纠正
   const ocrRaw = await callSpellAPI([{
@@ -1227,20 +1214,7 @@ function buildOptimizationPrompt(imgData) {
   return parts.join(' ');
 }
 async function generateOptimizedImage(imgData, optimizationPrompt) {
-  // 图片生成 API 限制请求体大小，单独压到 500px
-  const smallB64 = await new Promise(resolve => {
-    const img = new Image();
-    img.onload = () => {
-      const scale = Math.min(1, 500 / Math.max(img.width, img.height));
-      const c = document.createElement('canvas');
-      c.width = Math.round(img.width * scale);
-      c.height = Math.round(img.height * scale);
-      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-      resolve(c.toDataURL('image/jpeg', 0.72).split(',')[1]);
-    };
-    img.src = `data:${imgData.mediaType};base64,${imgData.data}`;
-  });
-  const dataUrl = `data:image/jpeg;base64,${smallB64}`;
+  const dataUrl = `data:${imgData.mediaType};base64,${imgData.data}`;
 
   const userText = `You are a professional Amazon product photo retoucher. `
     + (optimizationPrompt || 'Optimize this Amazon product image: ensure pure white background, enhance color vibrancy and sharpness, center the product to occupy 85%+ of frame. Keep product authentic appearance.')
