@@ -720,6 +720,27 @@ async function spellCheckImages(imgDataArray) {
   return results;
 }
 
+// ─── JSON repair ──────────────────────────────────────────────────────────────
+function repairJSONString(text) {
+  let result = '';
+  let inString = false;
+  let escaped = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (escaped) { result += ch; escaped = false; continue; }
+    if (ch === '\\') { escaped = true; result += ch; continue; }
+    if (ch === '"') { inString = !inString; result += ch; continue; }
+    if (inString) {
+      if (ch === '\n') { result += '\\n'; continue; }
+      if (ch === '\r') { result += '\\r'; continue; }
+      if (ch === '\t') { result += '\\t'; continue; }
+      if (ch.charCodeAt(0) < 32) { result += ' '; continue; }
+    }
+    result += ch;
+  }
+  return result;
+}
+
 // ─── Claude API call ──────────────────────────────────────────────────────────
 async function callClaude(productImgs, competitorImgs) {
   const hasCompetitor = competitorImgs.length > 0;
@@ -839,7 +860,7 @@ ${hasCompetitor ? '7. **竞品对比**：对比竞品图片，找出差距和可
     },
     body: JSON.stringify({
       model: MODEL,
-      max_tokens: 4096,
+      max_tokens: 8192,
       system: systemPrompt,
       messages: [{ role: 'user', content }]
     })
@@ -855,10 +876,13 @@ ${hasCompetitor ? '7. **竞品对比**：对比竞品图片，找出差距和可
 
   // 清洗：去掉代码块标记
   text = text.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '').trim();
-  // 清洗：提取最外层的 JSON 对象（防止前后有多余文字）
+  // 清洗：提取最外层的 JSON 对象
   const start = text.indexOf('{');
   const end   = text.lastIndexOf('}');
   if (start !== -1 && end !== -1) text = text.slice(start, end + 1);
+
+  // 修复：将字符串内未转义的换行/回车/制表符替换为转义版本
+  text = repairJSONString(text);
 
   return JSON.parse(text);
 }
