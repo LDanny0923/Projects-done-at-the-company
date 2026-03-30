@@ -12,18 +12,23 @@
     font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
     background: #f5f6fa;
     color: #2d3436;
-    min-height: 100vh;
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
   }
 
   header {
     background: #fff;
     border-bottom: 1px solid #e0e0e0;
-    padding: 16px 32px;
+    padding: 12px 24px;
     display: flex;
     align-items: center;
     gap: 12px;
+    flex-shrink: 0;
+    z-index: 10;
   }
-  header .logo { font-size: 22px; font-weight: 700; color: #2d3436; }
+  header .logo { font-size: 18px; font-weight: 700; color: #2d3436; }
   header .tag {
     background: #6c5ce7;
     color: #fff;
@@ -34,20 +39,49 @@
     letter-spacing: .5px;
   }
 
-  .container { max-width: 960px; margin: 0 auto; padding: 32px 16px; }
+  /* ── 两栏布局 ── */
+  .app-layout {
+    display: flex;
+    flex: 1;
+    overflow: hidden;
+  }
+
+  /* 左侧面板：上传区，固定宽度，独立滚动 */
+  .left-panel {
+    width: 320px;
+    flex-shrink: 0;
+    background: #fff;
+    border-right: 1px solid #e0e0e0;
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+    padding: 16px;
+    gap: 12px;
+  }
+
+  /* 右侧面板：结果区，弹性宽度，独立滚动 */
+  .right-panel {
+    flex: 1;
+    overflow-y: auto;
+    padding: 20px 24px;
+    min-width: 0;
+  }
+
+  /* 旧版 container 兼容（右侧内容用） */
+  .container { padding: 0; }
 
   .card {
     background: #fff;
     border-radius: 12px;
     border: 1px solid #e0e0e0;
-    padding: 28px;
-    margin-bottom: 20px;
+    padding: 20px;
+    margin-bottom: 16px;
   }
   .card-title {
-    font-size: 15px;
+    font-size: 12px;
     font-weight: 600;
     color: #636e72;
-    margin-bottom: 16px;
+    margin-bottom: 12px;
     text-transform: uppercase;
     letter-spacing: .5px;
   }
@@ -56,7 +90,7 @@
   .upload-zone {
     border: 2px dashed #b2bec3;
     border-radius: 10px;
-    padding: 32px;
+    padding: 16px 12px;
     text-align: center;
     cursor: pointer;
     transition: all .2s;
@@ -66,21 +100,21 @@
     border-color: #6c5ce7;
     background: #f0eeff;
   }
-  .upload-zone .icon { font-size: 36px; margin-bottom: 8px; }
-  .upload-zone .label { font-size: 15px; font-weight: 500; color: #636e72; }
-  .upload-zone .hint { font-size: 12px; color: #b2bec3; margin-top: 4px; }
+  .upload-zone .icon { font-size: 24px; margin-bottom: 4px; }
+  .upload-zone .label { font-size: 13px; font-weight: 500; color: #636e72; }
+  .upload-zone .hint { font-size: 11px; color: #b2bec3; margin-top: 2px; }
   .upload-zone input[type=file] { display: none; }
 
-  /* Preview grid */
+  /* Preview grid — 左侧空间小，缩小缩略图 */
   .preview-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
-    gap: 10px;
-    margin-top: 16px;
+    grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
+    gap: 6px;
+    margin-top: 10px;
   }
   .preview-item {
     position: relative;
-    border-radius: 8px;
+    border-radius: 6px;
     overflow: hidden;
     aspect-ratio: 1;
     background: #f0f0f0;
@@ -407,7 +441,28 @@
   }
   .opt-download-btn:hover { background: #f5f3ff; }
 
+  /* 左侧面板内的 card 不需要底部 margin，由 gap 控制 */
+  .left-panel .card { margin-bottom: 0; }
+
+  /* 右侧空状态提示 */
+  .right-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 100%;
+    color: #b2bec3;
+    gap: 12px;
+    font-size: 14px;
+  }
+  .right-empty .big-icon { font-size: 48px; }
+
   /* Responsive */
+  @media (max-width: 768px) {
+    .app-layout { flex-direction: column; }
+    .left-panel { width: 100%; border-right: none; border-bottom: 1px solid #e0e0e0; overflow-y: visible; }
+    .right-panel { padding: 16px; }
+  }
   @media (max-width: 600px) {
     .img-result-body.open { flex-direction: column; }
     .img-preview-large { width: 100%; }
@@ -422,83 +477,100 @@
   <span class="tag">AI POWERED</span>
 </header>
 
-<div class="container">
+<div class="app-layout">
 
-  <!-- Upload Section -->
-  <div class="card">
-    <div class="card-title">第一步：上传产品图片</div>
-    <div class="upload-zone" id="productZone">
-      <div class="icon">🖼️</div>
-      <div class="label">点击或拖拽上传产品图片</div>
-      <div class="hint">支持 JPG / PNG · 可多选 · 建议上传 MAIN + 所有 PT 图</div>
-      <input type="file" id="productInput" multiple accept="image/*">
-    </div>
-    <div class="preview-grid" id="productPreview"></div>
-  </div>
+  <!-- ── 左侧面板：上传 + 进度 ── -->
+  <div class="left-panel">
 
-  <div class="card">
-    <div class="card-title">第二步：上传竞品图片（选填）</div>
-    <div class="upload-zone" id="competitorZone">
-      <div class="icon">📊</div>
-      <div class="label">点击或拖拽上传竞品图片</div>
-      <div class="hint">用于对比分析，可不上传</div>
-      <input type="file" id="competitorInput" multiple accept="image/*">
-    </div>
-    <div class="preview-grid" id="competitorPreview"></div>
-  </div>
-
-  <button id="analyzeBtn" disabled>开始 AI 检测</button>
-
-  <!-- Progress -->
-  <div class="card" id="progressSection" style="margin-top:20px">
-    <div class="card-title">检测进度</div>
-    <div class="progress-wrap"><div class="progress-bar" id="progressBar"></div></div>
-    <div class="progress-steps" id="progressSteps">
-      <div class="step" id="step1"><span class="dot"></span>图片规格检测</div>
-      <div class="step" id="step2"><span class="dot"></span>文案拼写检测</div>
-      <div class="step" id="step3"><span class="dot"></span>色差一致性分析</div>
-      <div class="step" id="step4"><span class="dot"></span>产品比例一致性分析</div>
-      <div class="step" id="step5"><span class="dot"></span>竞品对比分析</div>
-      <div class="step" id="step6"><span class="dot"></span>生成批注报告</div>
-    </div>
-  </div>
-
-  <!-- Error -->
-  <div class="error-box" id="errorBox"></div>
-
-  <!-- Results -->
-  <div id="resultSection">
+    <!-- 第一步：产品图 -->
     <div class="card">
-      <div class="card-title">检测结果总览</div>
-      <div class="score-bar">
-        <div class="score-circle" id="scoreCircle">—</div>
-        <div class="score-info">
-          <div class="main" id="scoreLabel">综合评分</div>
-          <div class="sub" id="scoreDetail"></div>
-        </div>
+      <div class="card-title">第一步：上传产品图片</div>
+      <div class="upload-zone" id="productZone">
+        <div class="icon">🖼️</div>
+        <div class="label">点击或拖拽上传产品图片</div>
+        <div class="hint">支持 JPG / PNG · 可多选 · 建议上传 MAIN + 所有 PT 图</div>
+        <input type="file" id="productInput" multiple accept="image/*">
       </div>
-      <div class="summary-text" id="summaryText"></div>
+      <div class="preview-grid" id="productPreview"></div>
     </div>
 
-    <!-- Per-image results -->
+    <!-- 第二步：竞品图 -->
     <div class="card">
-      <div class="card-title">各图片检测详情</div>
-      <div id="imageResults"></div>
+      <div class="card-title">第二步：上传竞品图片（选填）</div>
+      <div class="upload-zone" id="competitorZone">
+        <div class="icon">📊</div>
+        <div class="label">点击或拖拽上传竞品图片</div>
+        <div class="hint">用于对比分析，可不上传</div>
+        <input type="file" id="competitorInput" multiple accept="image/*">
+      </div>
+      <div class="preview-grid" id="competitorPreview"></div>
     </div>
 
-    <!-- Cross-image analysis -->
-    <div class="card">
-      <div class="card-title">跨图片一致性分析</div>
-      <div id="crossAnalysis"></div>
+    <button id="analyzeBtn" disabled>开始 AI 检测</button>
+
+    <!-- 进度 -->
+    <div class="card" id="progressSection">
+      <div class="card-title">检测进度</div>
+      <div class="progress-wrap"><div class="progress-bar" id="progressBar"></div></div>
+      <div class="progress-steps" id="progressSteps">
+        <div class="step" id="step1"><span class="dot"></span>图片规格检测</div>
+        <div class="step" id="step2"><span class="dot"></span>文案拼写检测</div>
+        <div class="step" id="step3"><span class="dot"></span>色差一致性分析</div>
+        <div class="step" id="step4"><span class="dot"></span>产品比例一致性分析</div>
+        <div class="step" id="step5"><span class="dot"></span>竞品对比分析</div>
+        <div class="step" id="step6"><span class="dot"></span>生成批注报告</div>
+      </div>
     </div>
 
-    <!-- Competitor comparison -->
-    <div class="card" id="competitorCard" style="display:none">
-      <div class="card-title">竞品对比分析</div>
-      <div id="competitorAnalysis"></div>
+  </div>
+
+  <!-- ── 右侧面板：结果 ── -->
+  <div class="right-panel">
+
+    <!-- Error -->
+    <div class="error-box" id="errorBox"></div>
+
+    <!-- 空状态 -->
+    <div class="right-empty" id="emptyState">
+      <div class="big-icon">🔍</div>
+      <div>上传图片后点击「开始 AI 检测」</div>
     </div>
 
-    <button id="downloadBtn">⬇️ 下载报告（HTML）</button>
+    <!-- Results -->
+    <div id="resultSection">
+      <div class="card">
+        <div class="card-title">检测结果总览</div>
+        <div class="score-bar">
+          <div class="score-circle" id="scoreCircle">—</div>
+          <div class="score-info">
+            <div class="main" id="scoreLabel">综合评分</div>
+            <div class="sub" id="scoreDetail"></div>
+          </div>
+        </div>
+        <div class="summary-text" id="summaryText"></div>
+      </div>
+
+      <!-- Per-image results -->
+      <div class="card">
+        <div class="card-title">各图片检测详情</div>
+        <div id="imageResults"></div>
+      </div>
+
+      <!-- Cross-image analysis -->
+      <div class="card">
+        <div class="card-title">跨图片一致性分析</div>
+        <div id="crossAnalysis"></div>
+      </div>
+
+      <!-- Competitor comparison -->
+      <div class="card" id="competitorCard" style="display:none">
+        <div class="card-title">竞品对比分析</div>
+        <div id="competitorAnalysis"></div>
+      </div>
+
+      <button id="downloadBtn">⬇️ 下载报告（HTML）</button>
+    </div>
+
   </div>
 
 </div>
@@ -1078,6 +1150,7 @@ function renderResults(result, specIssueMap) {
     imgData.issues = [...specIssues, ...(imgData.issues || [])];
   }
 
+  document.getElementById('emptyState').style.display = 'none';
   document.getElementById('resultSection').style.display = 'block';
 
   // Overall score
@@ -1388,6 +1461,7 @@ document.getElementById('analyzeBtn').addEventListener('click', async () => {
   document.getElementById('progressSection').style.display = 'block';
   document.getElementById('resultSection').style.display = 'none';
   document.getElementById('errorBox').style.display = 'none';
+  document.getElementById('emptyState').style.display = 'none';
   document.getElementById('competitorCard').style.display = 'none';
   document.getElementById('downloadBtn').style.display = 'none';
   window.scrollTo({ top: document.getElementById('progressSection').offsetTop - 20, behavior: 'smooth' });
@@ -1452,7 +1526,7 @@ document.getElementById('analyzeBtn').addEventListener('click', async () => {
     document.getElementById('progressBar').style.width = '100%';
 
     renderResults(result, specIssueMap);
-    window.scrollTo({ top: document.getElementById('resultSection').offsetTop - 20, behavior: 'smooth' });
+    document.getElementById('right-panel') && (document.querySelector('.right-panel').scrollTop = 0);
 
   } catch (err) {
     const box = document.getElementById('errorBox');
