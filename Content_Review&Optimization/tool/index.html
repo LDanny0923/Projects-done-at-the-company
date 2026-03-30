@@ -1002,51 +1002,48 @@ function buildOptimizationPrompt(imgData) {
 async function generateOptimizedImage(imgData, optimizationPrompt) {
   const dataUrl = `data:${imgData.mediaType};base64,${imgData.data}`;
 
-  const systemInstruction = `You are a professional Amazon product photo retoucher.
-Optimize the provided product image based on the instructions.
-Output ONLY the optimized image, no text.`;
-
-  const userText = optimizationPrompt ||
-    `Optimize this Amazon product image: ensure pure white background (#FFFFFF),
-enhance product color vibrancy and sharpness, center the product to occupy 85%+ of frame,
-remove any watermarks or distracting elements. Keep product authentic appearance.`;
+  const userText = `You are a professional Amazon product photo retoucher. `
+    + (optimizationPrompt || 'Optimize this Amazon product image: ensure pure white background, enhance color vibrancy and sharpness, center the product to occupy 85%+ of frame. Keep product authentic appearance.')
+    + ' Generate and output the optimized image.';
 
   const res = await fetch(`${SPELL_BASE}/chat/completions`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${SPELL_KEY}` },
     body: JSON.stringify({
       model: 'gemini-2.5-flash-image',
-      max_tokens: 4096,
-      messages: [
-        { role: 'system', content: systemInstruction },
-        {
-          role: 'user',
-          content: [
-            { type: 'image_url', image_url: { url: dataUrl } },
-            { type: 'text', text: userText }
-          ]
-        }
-      ]
+      max_tokens: 2048,
+      messages: [{
+        role: 'user',
+        content: [
+          { type: 'image_url', image_url: { url: dataUrl } },
+          { type: 'text', text: userText }
+        ]
+      }]
     })
   });
 
   if (!res.ok) throw new Error(`图像生成 API 错误 ${res.status}: ${await res.text()}`);
   const data = await res.json();
-  const content = data.choices?.[0]?.message?.content;
+  const raw = data.choices?.[0]?.message?.content ?? '';
+  const text = Array.isArray(raw)
+    ? raw.filter(c => c.type === 'text').map(c => c.text).join('')
+    : String(raw);
 
-  // 解析返回的图片（可能是数组或字符串）
-  if (Array.isArray(content)) {
-    const imgBlock = content.find(c => c.type === 'image_url');
-    if (imgBlock) return imgBlock.image_url?.url;
+  // 匹配 markdown 图片语法，支持外部 URL 和 data URL
+  const mdMatch = text.match(/!\[.*?\]\((https?:\/\/[^)\s]+|data:image[^)]+)\)/);
+  if (mdMatch) return mdMatch[1];
+
+  // 裸 https 图片链接
+  const urlMatch = text.match(/https?:\/\/\S+\.(?:png|jpg|jpeg|webp)(?:\S*)/i);
+  if (urlMatch) return urlMatch[0];
+
+  // 裸 data URL
+  if (text.includes('data:image')) {
+    const s = text.indexOf('data:image');
+    return text.slice(s).split(/[\s"']/)[0];
   }
-  if (typeof content === 'string') {
-    // markdown 格式 ![](url)
-    const md = content.match(/!\[.*?\]\((data:image[^)]+)\)/);
-    if (md) return md[1];
-    // 直接 data URL
-    if (content.startsWith('data:image')) return content;
-  }
-  throw new Error('模型未返回图片，该模型可能不支持图像输出');
+
+  throw new Error('模型未返回图片，请重试');
 }
 
 // ─── Render Results ───────────────────────────────────────────────────────────
