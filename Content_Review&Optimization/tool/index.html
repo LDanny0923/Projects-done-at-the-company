@@ -55,9 +55,41 @@
     display: flex;
     flex-direction: column;
     overflow-y: auto;
+    overflow-x: hidden;
     padding: 16px;
     gap: 12px;
+    transition: width .3s ease, padding .3s ease;
   }
+  .left-panel.collapsed {
+    width: 0;
+    padding: 0;
+    border-right: none;
+  }
+
+  /* 折叠条 */
+  .panel-divider {
+    width: 14px;
+    flex-shrink: 0;
+    background: #f5f6fa;
+    border-left: 1px solid #e0e0e0;
+    border-right: 1px solid #e0e0e0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: background .2s;
+    user-select: none;
+    position: relative;
+  }
+  .panel-divider:hover { background: #ebe8ff; }
+  .panel-divider::after {
+    content: '◀';
+    font-size: 9px;
+    color: #b2bec3;
+    transition: transform .3s, color .2s;
+  }
+  .panel-divider:hover::after { color: #6c5ce7; }
+  .panel-divider.collapsed::after { transform: rotate(180deg); }
 
   /* 右侧面板：结果区，弹性宽度，独立滚动 */
   .right-panel {
@@ -562,7 +594,7 @@
 <div class="app-layout">
 
   <!-- ── 左侧面板：上传 + 进度 ── -->
-  <div class="left-panel">
+  <div class="left-panel" id="leftPanel">
 
     <!-- 第一步：产品图 -->
     <div class="card">
@@ -605,6 +637,9 @@
     </div>
 
   </div>
+
+  <!-- ── 折叠条 ── -->
+  <div class="panel-divider" id="panelDivider" onclick="toggleLeftPanel()" title="收起 / 展开上传区"></div>
 
   <!-- ── 右侧面板：结果 ── -->
   <div class="right-panel">
@@ -1678,6 +1713,12 @@ document.getElementById('analyzeBtn').addEventListener('click', async () => {
 });
 
 document.getElementById('downloadBtn').addEventListener('click', downloadReport);
+
+// ─── 左侧面板折叠 ─────────────────────────────────────────────────────────────
+function toggleLeftPanel() {
+  document.getElementById('leftPanel').classList.toggle('collapsed');
+  document.getElementById('panelDivider').classList.toggle('collapsed');
+}
 
 // ─── Tab 切换 ─────────────────────────────────────────────────────────────────
 function switchTab(name) {
