@@ -501,6 +501,55 @@
     .img-preview-large { width: 100%; }
     header { padding: 12px 16px; }
   }
+
+  /* 导出按钮 */
+  .tab-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 16px;
+  }
+  .tab-row .tab-bar { flex: 1; margin-bottom: 0; }
+  .export-pdf-btn {
+    flex-shrink: 0;
+    padding: 8px 14px;
+    background: #fff;
+    border: 1px solid #6c5ce7;
+    color: #6c5ce7;
+    border-radius: 8px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background .2s;
+    white-space: nowrap;
+  }
+  .export-pdf-btn:hover { background: #f5f3ff; }
+
+  /* ── 打印 / 导出 PDF 样式 ── */
+  @media print {
+    /* 隐藏操作区 */
+    header, .left-panel, .tab-row, #downloadBtn,
+    .export-pdf-btn, .opt-section, .remove { display: none !important; }
+
+    /* 重置布局，让内容自然展开 */
+    html, body { height: auto !important; overflow: visible !important; display: block !important; }
+    .app-layout { display: block !important; }
+    .right-panel { overflow: visible !important; padding: 0 !important; height: auto !important; }
+    #resultSection { display: block !important; }
+
+    /* 展开所有 Tab 面板 */
+    .tab-panel { display: block !important; }
+
+    /* 展开所有图片折叠详情 */
+    .img-result-body { display: flex !important; }
+
+    /* 每张图片不跨页断开 */
+    .img-result { break-inside: avoid; page-break-inside: avoid; }
+    .card { break-inside: avoid; page-break-inside: avoid; margin-bottom: 12px; }
+
+    /* 各 Tab 面板之间加分割线 */
+    .tab-panel + .tab-panel { border-top: 2px solid #e0e0e0; padding-top: 16px; margin-top: 8px; }
+  }
 </style>
 </head>
 <body>
@@ -584,11 +633,14 @@
         <div class="summary-text" id="summaryText"></div>
       </div>
 
-      <!-- Tab 导航 -->
-      <div class="tab-bar">
-        <button class="tab-btn active" data-tab="images"     onclick="switchTab('images')">🖼️ 各图片详情</button>
-        <button class="tab-btn"        data-tab="cross"      onclick="switchTab('cross')">🔗 一致性分析</button>
-        <button class="tab-btn"        data-tab="competitor" onclick="switchTab('competitor')">📊 竞品对比</button>
+      <!-- Tab 导航 + 导出按钮 -->
+      <div class="tab-row">
+        <div class="tab-bar">
+          <button class="tab-btn active" data-tab="images"     onclick="switchTab('images')">🖼️ 各图片详情</button>
+          <button class="tab-btn"        data-tab="cross"      onclick="switchTab('cross')">🔗 一致性分析</button>
+          <button class="tab-btn"        data-tab="competitor" onclick="switchTab('competitor')">📊 竞品对比</button>
+        </div>
+        <button class="export-pdf-btn" onclick="exportPDF()">⬇️ 导出 PDF</button>
       </div>
 
       <!-- 页面 1：各图片检测详情 -->
@@ -1600,6 +1652,11 @@ function switchTab(name) {
     p.classList.toggle('active', p.dataset.tab === name));
   // 切换时将右侧滚回顶部
   document.querySelector('.right-panel').scrollTop = 0;
+}
+
+// ─── 导出 PDF ─────────────────────────────────────────────────────────────────
+function exportPDF() {
+  window.print();
 }
 </script>
 </body>
