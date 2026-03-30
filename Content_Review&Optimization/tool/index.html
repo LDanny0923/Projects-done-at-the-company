@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>亚马逊产品图片 AI 检测工具</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jsonrepair@3/lib/umd/jsonrepair.js"></script>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
 
@@ -884,7 +885,12 @@ ${hasCompetitor ? '7. **竞品对比**：对比竞品图片，找出差距和可
   // 修复：将字符串内未转义的换行/回车/制表符替换为转义版本
   text = repairJSONString(text);
 
-  return JSON.parse(text);
+  // 用 jsonrepair 处理剩余的非标准 JSON（unescaped quotes 等）
+  try {
+    return JSON.parse(text);
+  } catch {
+    return JSON.parse(jsonrepair(text));
+  }
 }
 
 // ─── Annotate images (Canvas) ─────────────────────────────────────────────────
