@@ -835,19 +835,47 @@ function parseSpellJSON(raw) {
   return JSON.parse(raw);
 }
 
-async function callSpellAPI(messages) {
-  const res = await fetch(`${SPELL_BASE}/chat/completions`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${SPELL_KEY}` },
-    body: JSON.stringify({ model: SPELL_MODEL, max_tokens: 2048, messages }),
-  });
-  if (!res.ok) throw new Error(`Spell API 错误 ${res.status}`);
-  const data = await res.json();
-  return data.choices?.[0]?.message?.content ?? '';
+async function callSpellAPI(messages, retries = 1) {
+  for (let attempt = 0; attempt <= retries; attempt++) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 30000); // 30s 超时
+    try {
+      const res = await fetch(`${SPELL_BASE}/chat/completions`, {
+        method: 'POST',
+        signal: controller.signal,
+        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${SPELL_KEY}` },
+        body: JSON.stringify({ model: SPELL_MODEL, max_tokens: 2048, messages }),
+      });
+      clearTimeout(timer);
+      if (!res.ok) throw new Error(`Spell API 错误 ${res.status}`);
+      const data = await res.json();
+      return data.choices?.[0]?.message?.content ?? '';
+    } catch (e) {
+      clearTimeout(timer);
+      if (attempt < retries && (e.name === 'TypeError' || e.name === 'AbortError')) {
+        await new Promise(r => setTimeout(r, 1500)); // 等 1.5s 再重试
+        continue;
+      }
+      throw e;
+    }
+  }
 }
 
 async function spellCheckImage(imgData) {
-  const dataUrl = `data:${imgData.mediaType};base64,${imgData.data}`;
+  // OCR 只需要 400px，单独压缩以减小请求体
+  const smallData = await new Promise(resolve => {
+    const img = new Image();
+    img.onload = () => {
+      const scale = Math.min(1, 400 / Math.max(img.width, img.height));
+      const c = document.createElement('canvas');
+      c.width = Math.round(img.width * scale);
+      c.height = Math.round(img.height * scale);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      resolve(c.toDataURL('image/jpeg', 0.70).split(',')[1]);
+    };
+    img.src = `data:${imgData.mediaType};base64,${imgData.data}`;
+  });
+  const dataUrl = `data:image/jpeg;base64,${smallData}`;
 
   // Step 1: OCR — 精确抄录，不纠正
   const ocrRaw = await callSpellAPI([{
@@ -1199,27 +1227,51 @@ function buildOptimizationPrompt(imgData) {
   return parts.join(' ');
 }
 async function generateOptimizedImage(imgData, optimizationPrompt) {
-  const dataUrl = `data:${imgData.mediaType};base64,${imgData.data}`;
+  // 图片生成 API 限制请求体大小，单独压到 500px
+  const smallB64 = await new Promise(resolve => {
+    const img = new Image();
+    img.onload = () => {
+      const scale = Math.min(1, 500 / Math.max(img.width, img.height));
+      const c = document.createElement('canvas');
+      c.width = Math.round(img.width * scale);
+      c.height = Math.round(img.height * scale);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      resolve(c.toDataURL('image/jpeg', 0.72).split(',')[1]);
+    };
+    img.src = `data:${imgData.mediaType};base64,${imgData.data}`;
+  });
+  const dataUrl = `data:image/jpeg;base64,${smallB64}`;
 
   const userText = `You are a professional Amazon product photo retoucher. `
     + (optimizationPrompt || 'Optimize this Amazon product image: ensure pure white background, enhance color vibrancy and sharpness, center the product to occupy 85%+ of frame. Keep product authentic appearance.')
     + ' Generate and output the optimized image.';
 
-  const res = await fetch(`${SPELL_BASE}/chat/completions`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${SPELL_KEY}` },
-    body: JSON.stringify({
-      model: 'gemini-2.5-flash-image',
-      max_tokens: 2048,
-      messages: [{
-        role: 'user',
-        content: [
-          { type: 'image_url', image_url: { url: dataUrl } },
-          { type: 'text', text: userText }
-        ]
-      }]
-    })
-  });
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 60000); // 60s 超时（图片生成慢）
+  let res;
+  try {
+    res = await fetch(`${SPELL_BASE}/chat/completions`, {
+      method: 'POST',
+      signal: controller.signal,
+      headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${SPELL_KEY}` },
+      body: JSON.stringify({
+        model: 'gemini-2.5-flash-image',
+        max_tokens: 2048,
+        messages: [{
+          role: 'user',
+          content: [
+            { type: 'image_url', image_url: { url: dataUrl } },
+            { type: 'text', text: userText }
+          ]
+        }]
+      })
+    });
+  } catch (e) {
+    clearTimeout(timer);
+    if (e.name === 'AbortError') throw new Error('图像生成超时（60s），请稍后重试');
+    throw new Error('图像生成服务连接失败，tu-zi.com API 可能暂时不可用，请稍后重试');
+  }
+  clearTimeout(timer);
 
   if (!res.ok) throw new Error(`图像生成 API 错误 ${res.status}: ${await res.text()}`);
   const data = await res.json();
