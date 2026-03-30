@@ -444,6 +444,39 @@
   /* 左侧面板内的 card 不需要底部 margin，由 gap 控制 */
   .left-panel .card { margin-bottom: 0; }
 
+  /* ── Tab 导航 ── */
+  .tab-bar {
+    display: flex;
+    gap: 4px;
+    background: #f0f0f5;
+    border-radius: 10px;
+    padding: 4px;
+    margin-bottom: 16px;
+    flex-shrink: 0;
+  }
+  .tab-btn {
+    flex: 1;
+    padding: 8px 6px;
+    border: none;
+    border-radius: 7px;
+    background: transparent;
+    font-size: 13px;
+    font-weight: 500;
+    color: #636e72;
+    cursor: pointer;
+    transition: all .2s;
+    white-space: nowrap;
+  }
+  .tab-btn:hover:not(.active) { background: rgba(255,255,255,.6); color: #2d3436; }
+  .tab-btn.active {
+    background: #fff;
+    color: #6c5ce7;
+    font-weight: 600;
+    box-shadow: 0 1px 4px rgba(0,0,0,.08);
+  }
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+
   /* 右侧空状态提示 */
   .right-empty {
     display: flex;
@@ -538,6 +571,7 @@
 
     <!-- Results -->
     <div id="resultSection">
+      <!-- 总览（始终置顶） -->
       <div class="card">
         <div class="card-title">检测结果总览</div>
         <div class="score-bar">
@@ -550,22 +584,39 @@
         <div class="summary-text" id="summaryText"></div>
       </div>
 
-      <!-- Per-image results -->
-      <div class="card">
-        <div class="card-title">各图片检测详情</div>
-        <div id="imageResults"></div>
+      <!-- Tab 导航 -->
+      <div class="tab-bar">
+        <button class="tab-btn active" data-tab="images"     onclick="switchTab('images')">🖼️ 各图片详情</button>
+        <button class="tab-btn"        data-tab="cross"      onclick="switchTab('cross')">🔗 一致性分析</button>
+        <button class="tab-btn"        data-tab="competitor" onclick="switchTab('competitor')">📊 竞品对比</button>
       </div>
 
-      <!-- Cross-image analysis -->
-      <div class="card">
-        <div class="card-title">跨图片一致性分析</div>
-        <div id="crossAnalysis"></div>
+      <!-- 页面 1：各图片检测详情 -->
+      <div class="tab-panel active" data-tab="images">
+        <div class="card">
+          <div class="card-title">各图片检测详情</div>
+          <div id="imageResults"></div>
+        </div>
       </div>
 
-      <!-- Competitor comparison -->
-      <div class="card" id="competitorCard" style="display:none">
-        <div class="card-title">竞品对比分析</div>
-        <div id="competitorAnalysis"></div>
+      <!-- 页面 2：跨图片一致性分析 -->
+      <div class="tab-panel" data-tab="cross">
+        <div class="card">
+          <div class="card-title">跨图片一致性分析</div>
+          <div id="crossAnalysis"></div>
+        </div>
+      </div>
+
+      <!-- 页面 3：竞品对比分析 -->
+      <div class="tab-panel" data-tab="competitor">
+        <div class="card">
+          <div class="card-title">竞品对比分析</div>
+          <div id="competitorAnalysis">
+            <div id="competitorPlaceholder" style="color:#b2bec3;font-size:13px;padding:20px 0;text-align:center;">
+              未上传竞品图片，无法进行对比分析
+            </div>
+          </div>
+        </div>
       </div>
 
       <button id="downloadBtn">⬇️ 下载报告（HTML）</button>
@@ -1152,6 +1203,7 @@ function renderResults(result, specIssueMap) {
 
   document.getElementById('emptyState').style.display = 'none';
   document.getElementById('resultSection').style.display = 'block';
+  switchTab('images'); // 每次新结果都回到第一个 tab
 
   // Overall score
   const score = result.overall_score || 0;
@@ -1298,9 +1350,8 @@ function renderResults(result, specIssueMap) {
 
   // Competitor
   const comp = result.competitor_comparison || {};
+  const compEl = document.getElementById('competitorAnalysis');
   if (comp.has_competitor && (comp.findings?.length || comp.suggestions?.length)) {
-    document.getElementById('competitorCard').style.display = 'block';
-    const compEl = document.getElementById('competitorAnalysis');
     compEl.innerHTML = `
       <div class="cross-section">
         <div class="cross-title">对比发现</div>
@@ -1310,6 +1361,8 @@ function renderResults(result, specIssueMap) {
         <div class="cross-title">改进建议</div>
         <ul class="cross-list suggests">${(comp.suggestions||[]).map(s => `<li>${s}</li>`).join('')}</ul>
       </div>`;
+  } else {
+    compEl.innerHTML = '<div id="competitorPlaceholder" style="color:#b2bec3;font-size:13px;padding:20px 0;text-align:center;">未上传竞品图片，无法进行对比分析</div>';
   }
 
   document.getElementById('downloadBtn').style.display = 'inline-block';
@@ -1462,7 +1515,6 @@ document.getElementById('analyzeBtn').addEventListener('click', async () => {
   document.getElementById('resultSection').style.display = 'none';
   document.getElementById('errorBox').style.display = 'none';
   document.getElementById('emptyState').style.display = 'none';
-  document.getElementById('competitorCard').style.display = 'none';
   document.getElementById('downloadBtn').style.display = 'none';
   window.scrollTo({ top: document.getElementById('progressSection').offsetTop - 20, behavior: 'smooth' });
 
@@ -1539,6 +1591,16 @@ document.getElementById('analyzeBtn').addEventListener('click', async () => {
 });
 
 document.getElementById('downloadBtn').addEventListener('click', downloadReport);
+
+// ─── Tab 切换 ─────────────────────────────────────────────────────────────────
+function switchTab(name) {
+  document.querySelectorAll('.tab-btn').forEach(b =>
+    b.classList.toggle('active', b.dataset.tab === name));
+  document.querySelectorAll('.tab-panel').forEach(p =>
+    p.classList.toggle('active', p.dataset.tab === name));
+  // 切换时将右侧滚回顶部
+  document.querySelector('.right-panel').scrollTop = 0;
+}
 </script>
 </body>
 </html>
