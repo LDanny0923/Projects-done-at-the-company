@@ -465,8 +465,17 @@
     font-size: 13px; font-weight: 600; cursor: pointer;
     transition: opacity .2s;
   }
-  .opt-btn:hover:not(:disabled) { opacity: .85; }
-  .opt-btn:disabled { background: #b2bec3; cursor: not-allowed; }
+  .opt-btn:hover { opacity: .85; }
+  .opt-copy-btn {
+    padding: 8px 14px;
+    background: #fff;
+    border: 1px solid #b2bec3;
+    border-radius: 8px;
+    font-size: 13px; color: #636e72; cursor: pointer;
+    margin-left: 8px;
+    transition: border-color .2s, color .2s;
+  }
+  .opt-copy-btn:hover { border-color: #6c5ce7; color: #6c5ce7; }
   .opt-compare {
     display: flex; gap: 12px; margin-top: 14px;
   }
@@ -1399,20 +1408,9 @@ function renderResults(result, specIssueMap) {
               </div>`).join('')
           }
           <div class="opt-section">
-            <button class="opt-btn">✨ AI 生成优化图</button>
-            <div class="opt-error" style="display:none"></div>
-            <div class="opt-compare" style="display:none">
-              <div class="opt-img-col">
-                <div class="opt-img-label">原图</div>
-                ${previewUrl ? `<img src="${previewUrl}">` : ''}
-              </div>
-              <div class="opt-img-col opt-generated-col">
-                <div class="opt-img-label">AI 优化版</div>
-                <div class="opt-loading">生成中，请稍候...</div>
-                <img style="display:none">
-                <button class="opt-download-btn" style="display:none">⬇️ 下载优化图</button>
-              </div>
-            </div>
+            <button class="opt-btn">✨ 前往 AI 生图工具</button>
+            <button class="opt-copy-btn">📋 复制优化建议</button>
+            <div class="opt-copy-tip" style="display:none;font-size:11px;color:#00b894;margin-top:4px;">✓ 已复制，粘贴到生图工具中即可</div>
           </div>
         </div>
       </div>`;
@@ -1426,56 +1424,22 @@ function renderResults(result, specIssueMap) {
       chev.classList.toggle('open');
     });
 
-    // AI 优化图按钮
+    // AI 优化图按钮 → 跳转外部生图工具
     const optBtn      = div.querySelector('.opt-btn');
-    const optCompare  = div.querySelector('.opt-compare');
-    const optLoading  = div.querySelector('.opt-loading');
-    const optImg      = div.querySelector('.opt-generated-col img');
-    const optDl       = div.querySelector('.opt-download-btn');
-    const optError    = div.querySelector('.opt-error');
-    const encodedImg  = encodedProducts.find(e => e.name === imgData.filename);
+    const optCopyBtn  = div.querySelector('.opt-copy-btn');
+    const optCopyTip  = div.querySelector('.opt-copy-tip');
 
-    optBtn.addEventListener('click', async () => {
-      optBtn.disabled = true;
-      optBtn.textContent = '生成中...';
-      optCompare.style.display = 'flex';
-      optLoading.style.display = 'block';
-      optImg.style.display = 'none';
-      optDl.style.display = 'none';
-      optError.style.display = 'none';
+    optBtn.addEventListener('click', () => {
+      window.open('https://www.yswg.love/#/navigation/image-generation', '_blank');
+    });
 
-      // 实时计时器
-      const startTs = Date.now();
-      const ticker = setInterval(() => {
-        const s = Math.floor((Date.now() - startTs) / 1000);
-        const mm = String(Math.floor(s / 60)).padStart(2, '0');
-        const ss = String(s % 60).padStart(2, '0');
-        optLoading.textContent = `AI 生成中，请稍候… ${mm}:${ss}`;
-      }, 1000);
-
-      try {
-        const url = await generateOptimizedImage(encodedImg, buildOptimizationPrompt(imgData));
-        clearInterval(ticker);
-        optLoading.style.display = 'none';
-        optImg.src = url;
-        optImg.style.display = 'block';
-        optDl.style.display = 'block';
-        optDl.onclick = () => {
-          const a = document.createElement('a');
-          a.href = url;
-          a.download = imgData.filename.replace(/\.[^.]+$/, '_optimized.jpg');
-          a.click();
-        };
-        optBtn.textContent = '✨ 重新生成';
-      } catch (e) {
-        clearInterval(ticker);
-        optLoading.style.display = 'none';
-        optError.style.display = 'block';
-        optError.textContent = '生成失败：' + e.message;
-        optBtn.textContent = '✨ AI 生成优化图';
-      } finally {
-        optBtn.disabled = false;
-      }
+    optCopyBtn.addEventListener('click', () => {
+      const prompt = buildOptimizationPrompt(imgData);
+      navigator.clipboard.writeText(prompt).then(() => {
+        optCopyTip.style.display = 'block';
+        setTimeout(() => { optCopyTip.style.display = 'none'; }, 3000);
+      });
+    });
     });
 
     container.appendChild(div);
