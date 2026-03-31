@@ -1271,7 +1271,7 @@ async function generateOptimizedImage(imgData, optimizationPrompt) {
     + ' Generate and output the optimized image.';
 
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 60000); // 60s 超时（图片生成慢）
+  const timer = setTimeout(() => controller.abort(), 180000); // 3 分钟超时
   let res;
   try {
     res = await fetch(`${SPELL_BASE}/chat/completions`, {
@@ -1292,8 +1292,8 @@ async function generateOptimizedImage(imgData, optimizationPrompt) {
     });
   } catch (e) {
     clearTimeout(timer);
-    if (e.name === 'AbortError') throw new Error('图像生成超时（60s），请稍后重试');
-    throw new Error('图像生成服务连接失败，tu-zi.com API 可能暂时不可用，请稍后重试');
+    if (e.name === 'AbortError') throw new Error('图像生成超时（3分钟），服务器响应过慢，请稍后重试');
+    throw new Error('图像生成服务连接失败，请稍后重试');
   }
   clearTimeout(timer);
 
@@ -1444,8 +1444,18 @@ function renderResults(result, specIssueMap) {
       optDl.style.display = 'none';
       optError.style.display = 'none';
 
+      // 实时计时器
+      const startTs = Date.now();
+      const ticker = setInterval(() => {
+        const s = Math.floor((Date.now() - startTs) / 1000);
+        const mm = String(Math.floor(s / 60)).padStart(2, '0');
+        const ss = String(s % 60).padStart(2, '0');
+        optLoading.textContent = `AI 生成中，请稍候… ${mm}:${ss}`;
+      }, 1000);
+
       try {
         const url = await generateOptimizedImage(encodedImg, buildOptimizationPrompt(imgData));
+        clearInterval(ticker);
         optLoading.style.display = 'none';
         optImg.src = url;
         optImg.style.display = 'block';
@@ -1458,6 +1468,7 @@ function renderResults(result, specIssueMap) {
         };
         optBtn.textContent = '✨ 重新生成';
       } catch (e) {
+        clearInterval(ticker);
         optLoading.style.display = 'none';
         optError.style.display = 'block';
         optError.textContent = '生成失败：' + e.message;
