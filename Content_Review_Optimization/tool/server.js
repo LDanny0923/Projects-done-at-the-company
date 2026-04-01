@@ -44,7 +44,7 @@ function proxy(targetUrl, reqHeaders, body, res) {
     headers:  { ...reqHeaders, 'Content-Length': Buffer.byteLength(body) },
   };
   const pr = https.request(opts, (r) => {
-    res.writeHead(r.statusCode, { 'Content-Type': 'application/json' });
+    res.writeHead(r.statusCode, { 'Content-Type': r.headers['content-type'] || 'application/json' });
     r.pipe(res);
   });
   pr.on('error', e => { res.writeHead(502); res.end(JSON.stringify({ error: e.message })); });
