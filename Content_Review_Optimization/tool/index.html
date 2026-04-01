@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>亚马逊产品图片 AI 检测工具</title>
-<script src="jszip.min.js?v=1.2.0"></script>
+<script src="jszip.min.js?v=1.3.0"></script>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
 
@@ -1115,16 +1115,17 @@ async function callClaude(productImgs, competitorImgs) {
    - 产品占画面比例估算（给出具体百分比，如"约70%"）
    - 是否有水印、道具、多余��字
 
-3. **色彩分析**（每张图单独分析）：
-   - 产品主色调描述（如"深蓝色 #1a3a5c"或"米白色"）
+3. **色彩分析**（每张图单独分析，并与其他图片对比）：
+   - 产品主色调描述（尽量给出色值，如"深蓝色 #1a3a5c"）
    - 背景色描述
-   - 整体色温（冷/暖/中性）
-   - 图片与其他图片的色差是否明显
+   - 整体色温（冷色/暖色/中性）
+   - **跨图色差判断**：将本图产品颜色与其他图片对比，明确指出色差程度（无/轻微/明显/严重），如有明显色差请注明具体差异（如"比其他图偏红、饱和度明显偏高"）
 
 4. **构图与比例**：
    - 估算产品在画面中的占比百分比
    - 产品角度与展示方式评价
-   - 与其他图片的产品大小是否统一
+   - 与其他图��的产品大小是否统一（对比各图给出具体数值）
+   - **场景图尺寸合理性**：若图片为生活场景图（产品与人手/身体/家居物品同框），判断产品显示大小是否符合真实比例（如实际10cm的产品在手持图中不应显得比矿泉水瓶还高）；比例明显失真请指出并说明
 
 5. **视觉优化建议**（针对每张图给出具体可执行的方向）：
    - 背景优化：如何改进背景（纯化/场景化/渐变等）
@@ -1132,7 +1133,10 @@ async function callClaude(productImgs, competitorImgs) {
    - 文案艺术字：字体风格、颜色、排版建议
    - 构图改进：裁剪比例、产品角度、留白建议
 
-6. **跨图整体风格规范建议**：统一色系（给出推荐的2-3个主色调色值）、统一产品展示比例、统一背景风格
+6. **跨图整体色系一致性**：
+   - 分析所有图片整体采用的色系主题（如"米白暖调"、"深蓝冷调"等）
+   - 找出与主色系偏差最大的图片，说明偏差原因（如"PT03饱和度过高、整体偏蓝，与暖调主题不符"）
+   - 给出统一色系推荐（2-3个主色调色值）、统一产品展示比例建议、统一背景风格建议
 ${hasCompetitor ? '7. **竞品对比**：对比竞品图片，找出差距和可借鉴之处' : ''}
 
 **请以纯JSON格式输出，不要包含任何其他文字：**
@@ -1167,8 +1171,14 @@ ${hasCompetitor ? '7. **竞品对比**：对比竞品图片，找出差距和可
     },
     "proportion_consistency": {
       "score": 0到100,
-      "issues": ["具体问题描述，含各图占比数值"],
+      "issues": ["具体问题描述，含各图占比数值或场景尺寸失真说明"],
       "suggestions": ["具体建议"]
+    },
+    "color_theme_consistency": {
+      "score": 0到100,
+      "dominant_theme": "整套图的主色系描述，如'米白暖调'",
+      "deviating_images": ["偏离整体色系的图片名及原因，如'PT03：整体偏蓝，与暖调主题不符'"],
+      "suggestions": ["具体统一色系的建议"]
     },
     "style_guide": {
       "recommended_colors": ["推荐主色1（含色值）", "推荐主色2（含色值）"],
@@ -1520,6 +1530,7 @@ function renderResults(result, specIssueMap) {
   const crossEl = document.getElementById('crossAnalysis');
   crossEl.innerHTML = renderCrossSection('色差一致性', cross.color_consistency) +
                       renderCrossSection('产品比例一致性', cross.proportion_consistency) +
+                      renderColorTheme(cross.color_theme_consistency) +
                       renderStyleGuide(cross.style_guide);
 
   // Competitor
@@ -1540,6 +1551,24 @@ function renderResults(result, specIssueMap) {
   }
 
   document.getElementById('downloadBtn').style.display = 'inline-block';
+}
+
+function renderColorTheme(data) {
+  if (!data) return '';
+  const sc  = data.score || 0;
+  const cls = sc >= 80 ? 'good' : sc >= 60 ? 'ok' : 'bad';
+  const deviating = data.deviating_images || [];
+  const suggestions = data.suggestions || [];
+  return `
+    <div class="cross-section">
+      <div class="cross-title">
+        整体色系统一
+        <span class="cross-score ${cls}">${sc} 分</span>
+      </div>
+      ${data.dominant_theme ? `<div style="font-size:12px;color:#636e72;margin-bottom:8px;">主色系：${data.dominant_theme}</div>` : ''}
+      ${deviating.length ? `<ul class="cross-list issues">${deviating.map(i=>`<li>${i}</li>`).join('')}</ul>` : ''}
+      ${suggestions.length ? `<ul class="cross-list suggests">${suggestions.map(s=>`<li>${s}</li>`).join('')}</ul>` : ''}
+    </div>`;
 }
 
 function renderStyleGuide(guide) {
