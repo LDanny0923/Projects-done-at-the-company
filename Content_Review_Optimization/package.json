@@ -1,6 +1,6 @@
 {
   "name": "content-review-optimization",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "description": "Amazon product image AI review tool",
   "main": "tool/server.js",
   "scripts": {
