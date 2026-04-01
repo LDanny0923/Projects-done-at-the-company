@@ -32,12 +32,15 @@ const MIME = {
 };
 
 // ── 代理转发 ──────────────────────────────────────────────────────────────────
+// 每次新建独立 Agent，禁用连接复用，避免 Zeabur 环境下 TLS bad record mac 错误
 function proxy(targetUrl, reqHeaders, body, res) {
   const u = new URL(targetUrl);
+  const agent = new https.Agent({ keepAlive: false, rejectUnauthorized: false });
   const opts = {
     hostname: u.hostname,
     path:     u.pathname + u.search,
     method:   'POST',
+    agent,
     headers:  { ...reqHeaders, 'Content-Length': Buffer.byteLength(body) },
   };
   const pr = https.request(opts, (r) => {
