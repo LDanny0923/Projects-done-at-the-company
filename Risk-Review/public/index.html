@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Listing 风险审核工具</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="layout">
+    <!-- 左侧输入区 -->
+    <aside class="panel-left">
+      <div class="logo">
+        <span class="logo-icon">🛡️</span>
+        <div>
+          <div class="logo-title">风险审核工具</div>
+          <div class="logo-sub">Listing IP Risk Review</div>
+        </div>
+      </div>
+
+      <div class="legend">
+        <div class="legend-title">词汇标注说明</div>
+        <div class="legend-item"><span class="tag tag-core">核心关键词</span><span class="legend-desc">产品属性/功能词，合规</span></div>
+        <div class="legend-item"><span class="tag tag-non">非描述性词</span><span class="legend-desc">无实意/夸大词，建议删除</span></div>
+        <div class="legend-item"><span class="tag tag-dir">指向性词</span><span class="legend-desc">疑似品牌/IP词，需核查</span></div>
+        <div class="legend-item"><span class="tag tag-inf">疑似侵权词</span><span class="legend-desc">已注册商标，高风险</span></div>
+      </div>
+
+      <form id="listingForm">
+        <div class="form-group">
+          <label>广告框关键词 <span class="label-hint">Ad Keywords</span></label>
+          <textarea id="ad_keywords" rows="4" placeholder="粘贴广告核心词、优质低竞争词、长尾词..."></textarea>
+        </div>
+        <div class="form-group">
+          <label>产品标题 <span class="label-hint">Title</span></label>
+          <textarea id="title" rows="3" placeholder="粘贴产品标题..."></textarea>
+        </div>
+        <div class="form-group">
+          <label>产品卖点 <span class="label-hint">Bullet Points</span></label>
+          <textarea id="bullets" rows="5" placeholder="粘贴卖点内容（五行特性）..."></textarea>
+        </div>
+        <div class="form-group">
+          <label>产品描述 <span class="label-hint">Description</span></label>
+          <textarea id="description" rows="4" placeholder="粘贴产品描述..."></textarea>
+        </div>
+        <div class="form-group">
+          <label>搜索词 <span class="label-hint">Search Terms / ST</span></label>
+          <textarea id="search_terms" rows="3" placeholder="粘贴后台搜索词..."></textarea>
+        </div>
+
+        <button type="submit" id="submitBtn" class="btn-analyze">
+          <span id="btnText">开始审核</span>
+          <span id="btnLoading" class="hidden">⏳ 分析中...</span>
+        </button>
+      </form>
+
+      <div id="loadSampleBtn" class="btn-sample">载入示例数据</div>
+    </aside>
+
+    <!-- 右侧结果区 -->
+    <main class="panel-right">
+      <div id="emptyState" class="empty-state">
+        <div class="empty-icon">📋</div>
+        <div class="empty-title">填写左侧 Listing 内容，点击开始审核</div>
+        <div class="empty-sub">AI 将自动扫描全文并标注风险词汇</div>
+      </div>
+
+      <div id="resultArea" class="hidden">
+        <!-- 顶部摘要 -->
+        <div class="result-header">
+          <div class="result-product" id="productSummary"></div>
+          <div class="risk-badge-wrap">
+            <div id="riskBadge" class="risk-badge"></div>
+            <div id="riskScore" class="risk-score"></div>
+          </div>
+        </div>
+
+        <!-- Checklist -->
+        <div class="checklist-bar" id="checklistBar"></div>
+
+        <!-- 风险概述 -->
+        <div class="risk-summary-box" id="riskSummary"></div>
+
+        <!-- 高风险词 -->
+        <div id="topRisksSection" class="section">
+          <div class="section-title">⚠️ 高风险词汇</div>
+          <div id="topRisksList" class="top-risks-list"></div>
+        </div>
+
+        <!-- 各字段标注结果 -->
+        <div id="fieldsSection"></div>
+
+        <!-- 改进建议 -->
+        <div class="section" id="suggestionsSection">
+          <div class="section-title">💡 改进建议</div>
+          <ul id="suggestionsList" class="suggestions-list"></ul>
+        </div>
+      </div>
+
+      <div id="errorArea" class="hidden error-area">
+        <div class="error-icon">❌</div>
+        <div id="errorMsg"></div>
+      </div>
+    </main>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

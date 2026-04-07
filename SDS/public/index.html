@@ -1,0 +1,719 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SDS AI 生成工具</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #f5f7fa; color: #333; }
+  .container { max-width: 860px; margin: 48px auto; padding: 0 24px; }
+  h1 { font-size: 24px; font-weight: 700; margin-bottom: 8px; }
+  .subtitle { color: #666; margin-bottom: 32px; font-size: 14px; }
+  .card { background: #fff; border-radius: 12px; padding: 28px; box-shadow: 0 2px 12px rgba(0,0,0,0.08); margin-bottom: 24px; }
+  label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 6px; color: #444; }
+  input[type=text], input[type=date], textarea, select {
+    width: 100%; padding: 10px 14px; border: 1px solid #ddd; border-radius: 8px;
+    font-size: 14px; outline: none; transition: border 0.2s; font-family: inherit;
+  }
+  input:focus, textarea:focus, select:focus { border-color: #4f46e5; }
+  textarea { resize: vertical; min-height: 72px; }
+  .upload-area { border: 2px dashed #d1d5db; border-radius: 8px; padding: 32px; text-align: center; cursor: pointer; transition: all 0.2s; margin-top: 8px; }
+  .upload-area:hover, .upload-area.drag { border-color: #4f46e5; background: #f5f3ff; }
+  .upload-area input { display: none; }
+  .upload-icon { font-size: 36px; margin-bottom: 8px; }
+  .upload-text { font-size: 14px; color: #666; }
+  .upload-text span { color: #4f46e5; font-weight: 600; cursor: pointer; }
+  .file-name { margin-top: 8px; font-size: 13px; color: #4f46e5; font-weight: 500; }
+  .btn { display: inline-flex; align-items: center; gap: 8px; padding: 12px 28px; background: #4f46e5; color: #fff; border: none; border-radius: 8px; font-size: 15px; font-weight: 600; cursor: pointer; transition: background 0.2s; justify-content: center; }
+  .btn:hover { background: #4338ca; }
+  .btn:disabled { background: #a5b4fc; cursor: not-allowed; }
+  .btn.btn-full { width: 100%; }
+  .btn.btn-outline { background: #fff; color: #4f46e5; border: 2px solid #4f46e5; }
+  .btn.btn-outline:hover { background: #f5f3ff; }
+  .btn.btn-green { background: #16a34a; }
+  .btn.btn-green:hover { background: #15803d; }
+  .btn.btn-sm { padding: 6px 14px; font-size: 13px; }
+  .template-link { font-size: 13px; color: #4f46e5; text-decoration: none; display: inline-flex; align-items: center; gap: 4px; margin-top: 8px; }
+  .template-link:hover { text-decoration: underline; }
+  .status { padding: 16px; border-radius: 8px; font-size: 14px; margin-top: 16px; display: none; }
+  .status.loading { background: #eff6ff; color: #1d4ed8; display: block; }
+  .status.success { background: #f0fdf4; color: #166534; display: block; }
+  .status.error { background: #fef2f2; color: #991b1b; display: block; }
+  .results { margin-top: 12px; }
+  .result-item { display: flex; align-items: center; justify-content: space-between; padding: 10px 14px; background: #fff; border: 1px solid #d1fae5; border-radius: 6px; margin-bottom: 8px; }
+  .result-item .dl-links { display: flex; gap: 10px; }
+  .result-item a { font-weight: 600; font-size: 13px; text-decoration: none; padding: 4px 12px; border-radius: 5px; }
+  .result-item a.pdf { color: #dc2626; border: 1px solid #fca5a5; background: #fff1f1; }
+  .result-item a.pdf:hover { background: #fee2e2; }
+  .result-item a.docx { color: #1d4ed8; border: 1px solid #93c5fd; background: #eff6ff; }
+  .result-item a.docx:hover { background: #dbeafe; }
+  .spinner { width: 16px; height: 16px; border: 2px solid #93c5fd; border-top-color: #1d4ed8; border-radius: 50%; animation: spin 0.8s linear infinite; display: inline-block; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* Tabs */
+  .tabs { display: flex; gap: 0; border-bottom: 2px solid #e5e7eb; margin-bottom: 24px; }
+  .tab-btn { padding: 10px 24px; font-size: 14px; font-weight: 600; color: #666; background: none; border: none; border-bottom: 2px solid transparent; margin-bottom: -2px; cursor: pointer; transition: all 0.2s; }
+  .tab-btn.active { color: #4f46e5; border-bottom-color: #4f46e5; }
+  .tab-btn:hover:not(.active) { color: #4338ca; }
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+
+  /* Form grid */
+  .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+  .form-row.full { grid-template-columns: 1fr; }
+  .form-group { margin-bottom: 16px; }
+  .form-group:last-child { margin-bottom: 0; }
+  .section-title { font-size: 13px; font-weight: 700; color: #4f46e5; margin: 20px 0 12px; padding-bottom: 6px; border-bottom: 1px solid #e5e7eb; }
+  .required { color: #ef4444; margin-left: 2px; }
+  .field-hint { font-size: 11px; color: #9ca3af; margin-top: 4px; }
+
+  /* Preview UI */
+  #view-preview { display: none; }
+  #view-done { display: none; }
+
+  .product-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 20px; }
+  .product-tab-btn { padding: 6px 16px; border: 2px solid #e5e7eb; border-radius: 20px; background: #fff; font-size: 13px; font-weight: 600; cursor: pointer; color: #555; transition: all 0.2s; }
+  .product-tab-btn.active { background: #4f46e5; color: #fff; border-color: #4f46e5; }
+
+  .sds-section { border: 1px solid #e5e7eb; border-radius: 10px; margin-bottom: 12px; overflow: hidden; }
+  .sds-section-header { display: flex; justify-content: space-between; align-items: center; padding: 12px 16px; background: #f8f9fb; cursor: pointer; user-select: none; font-size: 14px; font-weight: 700; color: #374151; }
+  .sds-section-header:hover { background: #f0f1f5; }
+  .sds-section-header .chevron { transition: transform 0.2s; font-style: normal; }
+  .sds-section-header.collapsed .chevron { transform: rotate(-90deg); }
+  .sds-section-body { padding: 16px; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .sds-section-body.single-col { grid-template-columns: 1fr; }
+  .preview-field { display: flex; flex-direction: column; gap: 4px; }
+  .preview-field label { font-size: 12px; font-weight: 600; color: #6b7280; }
+  .preview-field input, .preview-field textarea { font-size: 13px; padding: 8px 10px; border: 1px solid #e5e7eb; border-radius: 6px; outline: none; transition: border 0.2s; font-family: inherit; background: #fff; }
+  .preview-field input:focus, .preview-field textarea:focus { border-color: #4f46e5; background: #fafafe; }
+  .preview-field textarea { min-height: 64px; resize: vertical; }
+
+  /* Components table */
+  .comp-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .comp-table th { background: #f3f4f6; padding: 6px 10px; text-align: left; font-weight: 600; color: #374151; border: 1px solid #e5e7eb; }
+  .comp-table td { padding: 4px; border: 1px solid #e5e7eb; }
+  .comp-table td input { border: none; padding: 5px 8px; width: 100%; outline: none; font-size: 13px; background: transparent; }
+  .comp-table td input:focus { background: #fafafe; border-radius: 4px; }
+  .comp-table .del-btn { background: none; border: none; cursor: pointer; color: #ef4444; font-size: 16px; padding: 4px 8px; }
+  .add-comp-btn { margin-top: 8px; font-size: 12px; color: #4f46e5; background: none; border: 1px dashed #4f46e5; border-radius: 6px; padding: 5px 14px; cursor: pointer; }
+  .add-comp-btn:hover { background: #f5f3ff; }
+
+  .preview-actions { display: flex; gap: 12px; margin-top: 24px; }
+  .preview-actions .btn { flex: 1; }
+
+  .back-link { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; color: #4f46e5; cursor: pointer; margin-bottom: 20px; background: none; border: none; font-weight: 600; }
+  .back-link:hover { text-decoration: underline; }
+
+  /* Scenario selector */
+  .scenario-selector { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }
+  .radio-option { display: flex; align-items: flex-start; gap: 8px; cursor: pointer; padding: 10px 14px; border: 1px solid #e5e7eb; border-radius: 8px; transition: all 0.15s; }
+  .radio-option:hover { border-color: #a5b4fc; background: #fafafe; }
+  .radio-option input[type=radio] { margin-top: 2px; accent-color: #4f46e5; }
+  .radio-option input[type=radio]:checked + .radio-label { color: #4f46e5; }
+  .radio-label { font-size: 14px; font-weight: 600; color: #374151; }
+  .radio-desc { font-weight: 400; color: #6b7280; font-size: 13px; }
+  .sync-hint { font-size: 11px; color: #4f46e5; cursor: pointer; margin-left: 6px; font-weight: 400; }
+  .sync-hint:hover { text-decoration: underline; }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>SDS AI 生成工具</h1>
+  <p class="subtitle">填写产品信息，自动生成符合 29 CFR 1910.1200 标准的安全数据表</p>
+
+  <!-- 输入视图 -->
+  <div id="view-input">
+    <div class="card">
+      <div class="tabs">
+        <button class="tab-btn active" onclick="switchTab('upload')">上传文件</button>
+        <button class="tab-btn" onclick="switchTab('manual')">手动填写</button>
+      </div>
+
+      <!-- 上传文件 Tab -->
+      <div id="tab-upload" class="tab-panel active">
+        <div>
+          <label>上传产品信息文件</label>
+          <div class="upload-area" id="uploadArea">
+            <input type="file" id="fileInput" accept=".csv,.xlsx,.xls">
+            <div class="upload-icon">📄</div>
+            <div class="upload-text">拖拽文件到此处，或 <span onclick="document.getElementById('fileInput').click()">点击选择</span></div>
+            <div class="upload-text" style="margin-top:4px">支持 .csv / .xlsx / .xls（列名格式不限）</div>
+            <div class="file-name" id="fileName"></div>
+          </div>
+          <a href="/api/template" class="template-link">⬇ 下载 Excel 模板（含填写说明）</a>
+        </div>
+      </div>
+
+      <!-- 手动填写 Tab -->
+      <div id="tab-manual" class="tab-panel">
+        <div class="section-title">第一部分 · 基本信息</div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>产品名称（前台标题）<span class="required">*</span></label>
+            <input type="text" id="f_product_name" placeholder="如：Golf Ball Line Marker Kit">
+          </div>
+          <div class="form-group">
+            <label>品牌名称<span class="required">*</span></label>
+            <input type="text" id="f_brand" placeholder="如：Weysat">
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>发布日期<span class="required">*</span></label>
+            <input type="date" id="f_issue_date">
+          </div>
+          <div class="form-group">
+            <label>产品用途</label>
+            <input type="text" id="f_recommended_use" placeholder="如空则AI自动推断">
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>账号公司名称<span class="required">*</span></label>
+            <input type="text" id="f_company_name" placeholder="如：Example Co. Ltd">
+          </div>
+          <div class="form-group">
+            <label>联系电话<span class="required">*</span></label>
+            <input type="text" id="f_telephone" placeholder="如：19966180956" oninput="syncEmergencyPhone()">
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>
+              紧急联系电话<span class="required">*</span>
+              <span class="sync-hint" id="syncHint" onclick="forceSync()" title="点击同步">（同联系电话）</span>
+            </label>
+            <input type="text" id="f_emergency_phone" placeholder="如：19966180956">
+          </div>
+          <div></div>
+        </div>
+        <div class="form-row full">
+          <div class="form-group">
+            <label>账号公司地址<span class="required">*</span></label>
+            <input type="text" id="f_company_address" placeholder="如：Room 606, No. 27, Guangjin Road, Dongguan, China">
+          </div>
+        </div>
+
+        <div class="section-title">第二部分 · 危险识别信息来源</div>
+        <div class="scenario-selector" id="s2-selector">
+          <label class="radio-option">
+            <input type="radio" name="s2mode" value="supplier" onchange="updateS2Mode()">
+            <span class="radio-label">供应商有SDS报告 <span class="radio-desc">— 粘贴第二部分原文，AI直接提取</span></span>
+          </label>
+          <label class="radio-option">
+            <input type="radio" name="s2mode" value="ai" checked onchange="updateS2Mode()">
+            <span class="radio-label">只有成分信息 <span class="radio-desc">— AI根据成分生成危险信息</span></span>
+          </label>
+        </div>
+        <div id="s2-supplier" style="display:none" class="form-row full">
+          <div class="form-group">
+            <label>粘贴供应商SDS第二部分内容</label>
+            <textarea id="f_section2_text" style="min-height:120px" placeholder="粘贴供应商SDS报告中的第二部分（危险识别）原文..."></textarea>
+          </div>
+        </div>
+
+        <div class="section-title">第三部分 · 成分信息来源</div>
+        <div class="scenario-selector" id="s3-selector">
+          <label class="radio-option">
+            <input type="radio" name="s3mode" value="supplier" onchange="updateS3Mode()">
+            <span class="radio-label">供应商有SDS报告 <span class="radio-desc">— 粘贴成分表原文，AI提取</span></span>
+          </label>
+          <label class="radio-option">
+            <input type="radio" name="s3mode" value="info" onchange="updateS3Mode()">
+            <span class="radio-label">有成分信息 <span class="radio-desc">— AI自动补充CAS号</span></span>
+          </label>
+          <label class="radio-option">
+            <input type="radio" name="s3mode" value="ai_research" checked onchange="updateS3Mode()">
+            <span class="radio-label">无成分信息 <span class="radio-desc">— AI根据产品名称自行检索</span></span>
+          </label>
+        </div>
+        <div id="s3-supplier" style="display:none" class="form-row full">
+          <div class="form-group">
+            <label>粘贴供应商SDS第三部分成分表</label>
+            <textarea id="f_section3_text" style="min-height:100px" placeholder="粘贴供应商SDS中成分、比例、CAS号等内容..."></textarea>
+          </div>
+        </div>
+        <div id="s3-info" style="display:none" class="form-row full">
+          <div class="form-group">
+            <label>成分描述</label>
+            <textarea id="f_components_description" placeholder="如：Red pigment 5%, Blue pigment 45%, Yellow pigment 20%（AI会自动匹配CAS号）"></textarea>
+          </div>
+        </div>
+
+        <div class="section-title">第九部分 · 外观信息（物理性质）</div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>外观状态</label>
+            <select id="f_appearance_state">
+              <option value="">— AI自动判断 —</option>
+              <option value="Solid">Solid（固体）</option>
+              <option value="Liquid">Liquid（液体）</option>
+              <option value="Powder">Powder（粉末）</option>
+              <option value="Cream">Cream（膏状）</option>
+              <option value="Gel">Gel（凝胶）</option>
+              <option value="Gas">Gas（气体）</option>
+              <option value="Aerosol">Aerosol（气雾）</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>颜色</label>
+            <input type="text" id="f_appearance_color" placeholder="如：Red / Colorful / Colorless / White">
+            <div class="field-hint">单色写英文颜色，多色写 Colorful，透明写 Colorless</div>
+          </div>
+        </div>
+
+        <div class="section-title">其他（可选）</div>
+        <div class="form-row full">
+          <div class="form-group">
+            <label>危险等级（可留空让AI推断）</label>
+            <input type="text" id="f_hazard_class" placeholder="如：Flammable liquid Category 3，留空AI会根据成分自动判断">
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <button class="btn btn-full" id="previewBtn" onclick="requestPreview()">
+      🔍 预览并编辑
+    </button>
+    <div class="status" id="status-input"></div>
+  </div>
+
+  <!-- 预览/编辑视图 -->
+  <div id="view-preview">
+    <button class="back-link" onclick="backToInput()">← 返回重新填写</button>
+
+    <div id="product-tabs-wrap" style="display:none">
+      <div style="font-size:13px;color:#666;margin-bottom:8px;">共 <span id="product-count"></span> 个产品，点击切换预览：</div>
+      <div class="product-tabs" id="product-tabs"></div>
+    </div>
+
+    <div class="card" style="padding:0;overflow:hidden">
+      <div style="padding:16px 20px;border-bottom:1px solid #e5e7eb;display:flex;align-items:center;justify-content:space-between;">
+        <div style="font-size:15px;font-weight:700;" id="preview-product-title">产品预览</div>
+        <div style="font-size:12px;color:#9ca3af;">所有字段均可直接编辑</div>
+      </div>
+      <div style="padding:16px 20px;" id="preview-form"></div>
+    </div>
+
+    <div class="preview-actions">
+      <button class="btn btn-outline" onclick="backToInput()">← 返回</button>
+      <button class="btn btn-green btn-full" id="confirmBtn" onclick="confirmGenerate()">
+        ✅ 确认生成全部文档
+      </button>
+    </div>
+    <div class="status" id="status-preview"></div>
+  </div>
+
+  <!-- 完成视图 -->
+  <div id="view-done">
+    <div class="card">
+      <div style="font-size:16px;font-weight:700;color:#166534;margin-bottom:16px;">✅ 生成完成</div>
+      <div class="results" id="results"></div>
+    </div>
+    <button class="btn btn-outline btn-full" onclick="backToInput()" style="margin-top:0">← 生成新文档</button>
+  </div>
+</div>
+
+<script>
+// ─── 状态 ───────────────────────────────────────────────
+let currentTab = 'upload';
+let previewData = [];      // Array of sdsData objects
+let currentProductIdx = 0;
+
+// ─── 输入视图逻辑 ────────────────────────────────────────
+const uploadArea = document.getElementById('uploadArea');
+const fileInput = document.getElementById('fileInput');
+
+function switchTab(tab) {
+  currentTab = tab;
+  document.querySelectorAll('.tab-btn').forEach((btn, i) => {
+    btn.classList.toggle('active', (i === 0 && tab === 'upload') || (i === 1 && tab === 'manual'));
+  });
+  document.getElementById('tab-upload').classList.toggle('active', tab === 'upload');
+  document.getElementById('tab-manual').classList.toggle('active', tab === 'manual');
+}
+
+uploadArea.addEventListener('dragover', e => { e.preventDefault(); uploadArea.classList.add('drag'); });
+uploadArea.addEventListener('dragleave', () => uploadArea.classList.remove('drag'));
+uploadArea.addEventListener('drop', e => {
+  e.preventDefault();
+  uploadArea.classList.remove('drag');
+  const f = e.dataTransfer.files[0];
+  if (f) { fileInput.files = e.dataTransfer.files; showFile(f.name); }
+});
+fileInput.addEventListener('change', () => { if (fileInput.files[0]) showFile(fileInput.files[0].name); });
+
+function showFile(name) {
+  document.getElementById('fileName').textContent = '已选择：' + name;
+}
+
+async function requestPreview() {
+  const btn = document.getElementById('previewBtn');
+  btn.disabled = true;
+  showStatus('status-input', 'loading', '<span class="spinner"></span> AI 正在分析产品信息，请稍候...');
+
+  try {
+    let res;
+    if (currentTab === 'upload') {
+      const file = fileInput.files[0];
+      if (!file) { btn.disabled = false; return showStatus('status-input', 'error', '请选择文件'); }
+      const form = new FormData();
+      form.append('file', file);
+      res = await fetch('/api/preview', { method: 'POST', body: form });
+    } else {
+      const required = [
+        ['f_product_name','产品名称'],['f_brand','品牌名称'],['f_issue_date','发布日期'],
+        ['f_company_name','公司名称'],['f_telephone','联系电话'],['f_emergency_phone','紧急联系电话'],
+        ['f_company_address','公司地址'],
+      ];
+      for (const [id, name] of required) {
+        if (!document.getElementById(id).value.trim()) {
+          btn.disabled = false;
+          return showStatus('status-input', 'error', `请填写「${name}」`);
+        }
+      }
+      const s2mode = document.querySelector('input[name="s2mode"]:checked').value;
+      const s3mode = document.querySelector('input[name="s3mode"]:checked').value;
+
+      const payload = {
+        product_name: document.getElementById('f_product_name').value.trim(),
+        brand: document.getElementById('f_brand').value.trim(),
+        issue_date: document.getElementById('f_issue_date').value.trim(),
+        recommended_use: document.getElementById('f_recommended_use').value.trim(),
+        company_name: document.getElementById('f_company_name').value.trim(),
+        telephone: document.getElementById('f_telephone').value.trim(),
+        emergency_phone: document.getElementById('f_emergency_phone').value.trim(),
+        company_address: document.getElementById('f_company_address').value.trim(),
+        hazard_class: document.getElementById('f_hazard_class').value.trim(),
+        appearance_state: document.getElementById('f_appearance_state').value,
+        appearance_color: document.getElementById('f_appearance_color').value.trim(),
+        section2_mode: s2mode,
+        section2_text: s2mode === 'supplier' ? document.getElementById('f_section2_text').value.trim() : '',
+        section3_mode: s3mode,
+        section3_text: s3mode === 'supplier' ? document.getElementById('f_section3_text').value.trim() : '',
+        components_description: s3mode === 'info' ? document.getElementById('f_components_description').value.trim() :
+                                s2mode === 'ai' ? document.getElementById('f_components_description')?.value?.trim() || '' : '',
+      };
+      res = await fetch('/api/preview', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+    }
+
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || '预览生成失败');
+
+    previewData = data.previews;
+    currentProductIdx = 0;
+    showPreviewView();
+  } catch (err) {
+    showStatus('status-input', 'error', '❌ ' + err.message);
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+// ─── 预览视图逻辑 ────────────────────────────────────────
+function showPreviewView() {
+  document.getElementById('view-input').style.display = 'none';
+  document.getElementById('view-preview').style.display = 'block';
+  hideStatus('status-input');
+
+  // 多产品 tabs
+  const tabsWrap = document.getElementById('product-tabs-wrap');
+  const tabsEl = document.getElementById('product-tabs');
+  if (previewData.length > 1) {
+    tabsWrap.style.display = 'block';
+    document.getElementById('product-count').textContent = previewData.length;
+    tabsEl.innerHTML = previewData.map((d, i) =>
+      `<button class="product-tab-btn ${i===0?'active':''}" onclick="switchProduct(${i})">${d.product_name || '产品 '+(i+1)}</button>`
+    ).join('');
+  } else {
+    tabsWrap.style.display = 'none';
+  }
+
+  renderPreviewForm(0);
+}
+
+function switchProduct(idx) {
+  // 先保存当前编辑
+  saveCurrentEdits();
+  currentProductIdx = idx;
+  document.querySelectorAll('.product-tab-btn').forEach((b, i) => b.classList.toggle('active', i === idx));
+  renderPreviewForm(idx);
+}
+
+function renderPreviewForm(idx) {
+  const d = previewData[idx];
+  document.getElementById('preview-product-title').textContent = d.product_name || `产品 ${idx + 1}`;
+
+  const sections = [
+    { title: '1. 产品及供应商信息', fields: [
+      { key:'product_name', label:'产品名称', type:'text' },
+      { key:'brand', label:'品牌', type:'text' },
+      { key:'issue_date', label:'发布日期', type:'text' },
+      { key:'company_name', label:'公司名称', type:'text' },
+      { key:'telephone', label:'联系电话', type:'text' },
+      { key:'emergency_phone', label:'紧急联系电话', type:'text' },
+      { key:'company_address', label:'公司地址', type:'text', full:true },
+    ]},
+    { title: '2. 危险识别', fields: [
+      { key:'hazard_classification', label:'危险分类', type:'textarea', full:true },
+      { key:'signal_word', label:'信号词', type:'text' },
+      { key:'hazard_statements', label:'危险说明 (H codes)', type:'textarea', full:true },
+      { key:'precautionary_statements', label:'预防说明 (P codes)', type:'textarea', full:true },
+      { key:'response', label:'应急措施', type:'textarea', full:true },
+      { key:'storage', label:'储存', type:'textarea' },
+      { key:'disposal', label:'废弃处置', type:'textarea' },
+    ]},
+    { title: '3. 成分/组成信息', fields: [
+      { key:'components', label:'化学成分表', type:'components', full:true },
+    ]},
+    { title: '4. 急救措施', fields: [
+      { key:'skin_contact', label:'皮肤接触', type:'textarea' },
+      { key:'eyes_contact', label:'眼睛接触', type:'textarea' },
+      { key:'inhalation', label:'吸入', type:'textarea' },
+      { key:'ingestion', label:'食入', type:'textarea' },
+    ]},
+    { title: '5. 消防措施', fields: [
+      { key:'extinguishing_agent', label:'灭火剂', type:'textarea' },
+      { key:'special_danger', label:'特殊危险', type:'textarea' },
+      { key:'firefighting_precautions', label:'消防注意事项', type:'textarea', full:true },
+    ]},
+    { title: '6. 意外泄漏措施', fields: [
+      { key:'personal_precautions', label:'人员防护', type:'textarea' },
+      { key:'environmental_precautions', label:'环境预防', type:'textarea' },
+      { key:'cleanup_methods', label:'清理方法', type:'textarea', full:true },
+    ]},
+    { title: '7. 搬运和储存', fields: [
+      { key:'handling', label:'搬运注意事项', type:'textarea' },
+      { key:'storage_conditions', label:'储存条件', type:'textarea' },
+    ]},
+    { title: '8. 接触控制/个人防护', fields: [
+      { key:'eye_protection', label:'眼部/面部防护', type:'text' },
+      { key:'skin_protection', label:'皮肤防护', type:'text' },
+      { key:'respiratory_protection', label:'呼吸防护', type:'text' },
+    ]},
+    { title: '9. 物理和化学性质', fields: [
+      { key:'appearance', label:'外观', type:'text' },
+      { key:'colour', label:'颜色', type:'text' },
+      { key:'odour', label:'气味', type:'text' },
+      { key:'ph', label:'pH值', type:'text' },
+      { key:'boiling_point', label:'沸点', type:'text' },
+      { key:'melting_point', label:'熔点', type:'text' },
+      { key:'flashpoint', label:'闪点', type:'text' },
+      { key:'density', label:'密度', type:'text' },
+    ]},
+    { title: '10. 稳定性和反应性', fields: [
+      { key:'stability', label:'稳定性', type:'textarea' },
+      { key:'conditions_to_avoid', label:'应避免的条件', type:'textarea' },
+      { key:'incompatible_materials', label:'不相容材料', type:'textarea', full:true },
+    ]},
+    { title: '11. 毒理信息', fields: [
+      { key:'acute_toxicity', label:'急性毒性', type:'textarea' },
+      { key:'irritation', label:'刺激性', type:'textarea' },
+    ]},
+    { title: '12. 生态信息', fields: [
+      { key:'ecological_toxicity', label:'生态毒性', type:'textarea', full:true },
+    ]},
+    { title: '13. 废弃处置', fields: [
+      { key:'disposal_method', label:'废弃处置方法', type:'textarea', full:true },
+    ]},
+    { title: '14. 运输信息', fields: [
+      { key:'un_number', label:'UN编号', type:'text' },
+      { key:'risk_classification', label:'危险分类', type:'text' },
+      { key:'transport_info', label:'运输信息', type:'textarea', full:true },
+    ]},
+    { title: '15. 法规信息', fields: [
+      { key:'regulatory_info', label:'法规信息', type:'textarea', full:true },
+    ]},
+  ];
+
+  const form = document.getElementById('preview-form');
+  form.innerHTML = sections.map(sec => buildSection(sec, d, idx)).join('');
+}
+
+function buildSection(sec, d, productIdx) {
+  const fieldsHtml = sec.fields.map(f => {
+    if (f.type === 'components') return buildComponentsField(d.components || [], productIdx);
+    const val = String(d[f.key] || '');
+    const id = `pf_${productIdx}_${f.key}`;
+    const input = f.type === 'textarea'
+      ? `<textarea id="${id}">${escHtml(val)}</textarea>`
+      : `<input type="text" id="${id}" value="${escAttr(val)}">`;
+    return `<div class="preview-field${f.full?' full-col':''}"><label>${f.label}</label>${input}</div>`;
+  }).join('');
+
+  return `
+    <div class="sds-section">
+      <div class="sds-section-header" onclick="toggleSection(this)">
+        <span>${sec.title}</span>
+        <i class="chevron">▾</i>
+      </div>
+      <div class="sds-section-body">${fieldsHtml}</div>
+    </div>`;
+}
+
+function buildComponentsField(components, productIdx) {
+  const rows = components.map((c, i) => `
+    <tr>
+      <td><input type="text" id="comp_${productIdx}_${i}_no" value="${escAttr(c.no||'')}"></td>
+      <td><input type="text" id="comp_${productIdx}_${i}_component" value="${escAttr(c.component||'')}"></td>
+      <td><input type="text" id="comp_${productIdx}_${i}_percentage" value="${escAttr(c.percentage||'')}"></td>
+      <td><input type="text" id="comp_${productIdx}_${i}_cas" value="${escAttr(c.cas||'')}"></td>
+      <td><button class="del-btn" onclick="deleteComponent(${productIdx},${i})">✕</button></td>
+    </tr>`).join('');
+
+  return `<div class="preview-field full-col" id="comp-wrap-${productIdx}">
+    <label>化学成分表</label>
+    <table class="comp-table">
+      <thead><tr><th>No.</th><th>成分</th><th>重量百分比</th><th>CAS#</th><th></th></tr></thead>
+      <tbody id="comp-tbody-${productIdx}">${rows}</tbody>
+    </table>
+    <button class="add-comp-btn" onclick="addComponent(${productIdx})">+ 添加成分</button>
+  </div>`;
+}
+
+function toggleSection(header) {
+  header.classList.toggle('collapsed');
+  const body = header.nextElementSibling;
+  body.style.display = header.classList.contains('collapsed') ? 'none' : '';
+}
+
+function deleteComponent(productIdx, rowIdx) {
+  saveCurrentEdits();
+  const comps = previewData[productIdx].components || [];
+  comps.splice(rowIdx, 1);
+  previewData[productIdx].components = comps;
+  renderPreviewForm(productIdx);
+}
+
+function addComponent(productIdx) {
+  saveCurrentEdits();
+  const comps = previewData[productIdx].components || [];
+  comps.push({ no: String(comps.length + 1), component: '', percentage: '', cas: '' });
+  previewData[productIdx].components = comps;
+  renderPreviewForm(productIdx);
+}
+
+function saveCurrentEdits() {
+  const idx = currentProductIdx;
+  const d = previewData[idx];
+  const keys = [
+    'product_name','brand','issue_date','company_name','company_address','telephone','emergency_phone',
+    'hazard_classification','signal_word','hazard_statements','precautionary_statements','response','storage','disposal',
+    'skin_contact','eyes_contact','inhalation','ingestion',
+    'extinguishing_agent','special_danger','firefighting_precautions',
+    'personal_precautions','environmental_precautions','cleanup_methods',
+    'handling','storage_conditions',
+    'eye_protection','skin_protection','respiratory_protection',
+    'appearance','colour','odour','ph','boiling_point','melting_point','flashpoint','density',
+    'stability','conditions_to_avoid','incompatible_materials',
+    'acute_toxicity','irritation','ecological_toxicity','disposal_method',
+    'un_number','risk_classification','transport_info','regulatory_info',
+  ];
+  for (const key of keys) {
+    const el = document.getElementById(`pf_${idx}_${key}`);
+    if (el) d[key] = el.value;
+  }
+  // components
+  const tbody = document.getElementById(`comp-tbody-${idx}`);
+  if (tbody) {
+    const rows = tbody.querySelectorAll('tr');
+    d.components = Array.from(rows).map((_, i) => ({
+      no: (document.getElementById(`comp_${idx}_${i}_no`) || {}).value || '',
+      component: (document.getElementById(`comp_${idx}_${i}_component`) || {}).value || '',
+      percentage: (document.getElementById(`comp_${idx}_${i}_percentage`) || {}).value || '',
+      cas: (document.getElementById(`comp_${idx}_${i}_cas`) || {}).value || '',
+    }));
+  }
+}
+
+async function confirmGenerate() {
+  saveCurrentEdits();
+  const btn = document.getElementById('confirmBtn');
+  btn.disabled = true;
+  showStatus('status-preview', 'loading', '<span class="spinner"></span> 正在生成文档，请稍候...');
+
+  try {
+    const res = await fetch('/api/confirm', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ previews: previewData }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || '生成失败');
+
+    document.getElementById('view-preview').style.display = 'none';
+    document.getElementById('view-done').style.display = 'block';
+    document.getElementById('results').innerHTML = data.files.map(f =>
+      `<div class="result-item">
+        <span>📄 ${f.pdf.replace(/\.pdf$/, '')}</span>
+        <div class="dl-links">
+          <a class="pdf" href="/api/download/${encodeURIComponent(f.pdf)}" download>⬇ PDF</a>
+          <a class="docx" href="/api/download/${encodeURIComponent(f.docx)}" download>⬇ Word</a>
+        </div>
+      </div>`
+    ).join('');
+  } catch (err) {
+    showStatus('status-preview', 'error', '❌ ' + err.message);
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+function backToInput() {
+  document.getElementById('view-input').style.display = 'block';
+  document.getElementById('view-preview').style.display = 'none';
+  document.getElementById('view-done').style.display = 'none';
+  hideStatus('status-input');
+  hideStatus('status-preview');
+  document.getElementById('previewBtn').disabled = false;
+}
+
+// ─── 工具函数 ────────────────────────────────────────────
+function showStatus(id, type, html) {
+  const el = document.getElementById(id);
+  el.className = 'status ' + type;
+  el.innerHTML = html;
+}
+function hideStatus(id) {
+  const el = document.getElementById(id);
+  el.className = 'status';
+  el.innerHTML = '';
+}
+function escHtml(s) { return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+function escAttr(s) { return s.replace(/"/g,'&quot;').replace(/'/g,'&#39;'); }
+
+// 场景选择器切换
+function updateS2Mode() {
+  const mode = document.querySelector('input[name="s2mode"]:checked').value;
+  document.getElementById('s2-supplier').style.display = mode === 'supplier' ? 'block' : 'none';
+}
+function updateS3Mode() {
+  const mode = document.querySelector('input[name="s3mode"]:checked').value;
+  document.getElementById('s3-supplier').style.display = mode === 'supplier' ? 'block' : 'none';
+  document.getElementById('s3-info').style.display = mode === 'info' ? 'block' : 'none';
+}
+
+// 紧急电话同步
+function syncEmergencyPhone() {
+  const tel = document.getElementById('f_telephone').value;
+  const em = document.getElementById('f_emergency_phone');
+  if (!em._edited) em.value = tel;
+}
+function forceSync() {
+  const tel = document.getElementById('f_telephone').value;
+  document.getElementById('f_emergency_phone').value = tel;
+  document.getElementById('f_emergency_phone')._edited = false;
+}
+document.addEventListener('DOMContentLoaded', () => {
+  const em = document.getElementById('f_emergency_phone');
+  if (em) em.addEventListener('input', () => { em._edited = true; });
+});
+
+// 让 full-col 字段跨两列
+document.head.insertAdjacentHTML('beforeend', `<style>
+  .sds-section-body .full-col { grid-column: 1 / -1; }
+</style>`);
+</script>
+</body>
+</html>

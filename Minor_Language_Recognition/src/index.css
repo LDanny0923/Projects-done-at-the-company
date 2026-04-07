@@ -1,0 +1,55 @@
+@import "tailwindcss";
+
+body {
+  margin: 0;
+  font-family: system-ui, 'Segoe UI', Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.result-content {
+  line-height: 1.7;
+  font-size: 0.875rem;
+}
+.result-content h2 {
+  font-size: 0.95rem;
+  font-weight: 700;
+  margin-top: 1rem;
+  margin-bottom: 0.4rem;
+}
+.result-content h3 {
+  font-size: 0.875rem;
+  font-weight: 600;
+  margin-top: 0.75rem;
+  margin-bottom: 0.3rem;
+}
+.result-content ul {
+  padding-left: 1.2rem;
+  margin-bottom: 0.5rem;
+  list-style-type: disc;
+}
+.result-content ol {
+  padding-left: 1.2rem;
+  margin-bottom: 0.5rem;
+}
+.result-content li {
+  margin-bottom: 0.2rem;
+}
+.result-content strong {
+  font-weight: 700;
+}
+.result-content p {
+  margin-bottom: 0.4rem;
+}
+.result-content code {
+  background: rgba(99, 102, 241, 0.12);
+  padding: 0.1rem 0.3rem;
+  border-radius: 0.25rem;
+  font-size: 0.85em;
+  font-family: ui-monospace, Consolas, monospace;
+}
+.result-content blockquote {
+  border-left: 3px solid #6366f1;
+  padding-left: 0.75rem;
+  margin: 0.5rem 0;
+  opacity: 0.8;
+}

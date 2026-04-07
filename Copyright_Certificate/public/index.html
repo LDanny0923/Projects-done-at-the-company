@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>版权证书本地识别台</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+
+    <!-- 页面1：选择��件 -->
+    <div class="view view-landing" id="viewLanding">
+      <div class="landing-inner">
+        <p class="eyebrow">LOCAL EXTRACTOR</p>
+        <h1 class="landing-title">版权证书本地识别台</h1>
+        <p class="landing-sub">PDF / 图片批量抽取作者、著作权人、登记号</p>
+
+        <div class="drop-zone" id="dropZone">
+          <div class="drop-zone-icon">📂</div>
+          <p class="drop-zone-title">拖放文件或文件夹到此处</p>
+          <p class="drop-zone-hint">支持 PDF / 图片 / ZIP / 整个文件夹</p>
+        </div>
+
+        <label class="btn btn-primary pick-btn">
+          选择文件
+          <input id="fileInput" type="file" multiple accept=".pdf,.zip,image/*" />
+        </label>
+
+        <!-- 隐藏 inputs 供 app.js 使用 -->
+        <input id="folderInput" type="file" webkitdirectory multiple style="display:none" />
+        <input id="zipInput" type="file" accept=".zip" style="display:none" />
+      </div>
+    </div>
+
+    <!-- 页面2：工作台 -->
+    <div class="view view-workspace hidden" id="viewWorkspace">
+      <div class="workspace-shell">
+
+        <!-- 进度总览 -->
+        <section class="panel panel-progress">
+          <div class="panel-title-row">
+            <h2>进度总览</h2>
+            <span id="summaryText" class="chip">尚未选择文件</span>
+          </div>
+          <div class="stats-grid">
+            <div class="stat-card"><span>总文件数</span><strong id="totalCountText">0</strong></div>
+            <div class="stat-card"><span>已完成</span><strong id="processedCountText">0</strong></div>
+            <div class="stat-card"><span>成功抽取</span><strong id="successCountText">0</strong></div>
+            <div class="stat-card"><span>异常/空结果</span><strong id="errorCountText">0</strong></div>
+          </div>
+          <div class="progress-bar"><div id="progressFill" class="progress-fill"></div></div>
+          <div class="log-box" id="logBox"></div>
+          <button id="exportButton" class="btn btn-primary export-btn hidden" disabled>导出 Excel</button>
+        </section>
+
+        <!-- 识别结果 -->
+        <section class="panel panel-results">
+          <div class="panel-title-row"><h2>识别结果</h2></div>
+          <div class="table-wrap">
+            <table>
+              <colgroup>
+                <col style="width: 45%" />
+                <col style="width: 10%" />
+                <col style="width: 15%" />
+                <col style="width: 30%" />
+              </colgroup>
+              <thead>
+                <tr>
+                  <th>文件</th>
+                  <th>作者</th>
+                  <th>著作权人</th>
+                  <th>登记号</th>
+                </tr>
+              </thead>
+              <tbody id="resultsBody">
+                <tr class="empty-row"><td colspan="4">结果会在这里持续追加。</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- 返回 -->
+        <button class="btn btn-ghost back-btn" id="backButton">← 重新选择文件</button>
+
+        <!-- 隐藏的必要 DOM（app.js 依赖） -->
+        <span id="currentFileText" style="display:none"></span>
+        <span id="runStateText" style="display:none"></span>
+        <button id="startButton" style="display:none"></button>
+        <button id="stopButton" style="display:none" disabled></button>
+        <button id="clearButton" style="display:none"></button>
+        <input id="enableOcrInput" type="checkbox" checked style="display:none" />
+        <input id="preferFilenameInput" type="checkbox" checked style="display:none" />
+        <input id="pdfOcrPagesInput" type="number" value="10" style="display:none" />
+        <input id="folderInput2" type="file" style="display:none" webkitdirectory multiple />
+        <input id="fileInput2" type="file" style="display:none" />
+        <input id="zipInput2" type="file" style="display:none" />
+
+      </div>
+    </div>
+
+    <script src="./tesseract.min.js"></script>
+    <script src="./jszip.min.js"></script>
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>
