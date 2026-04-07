@@ -1,0 +1,19 @@
+tool/.env
+.claude/
+
+# 测试素材（不上传大文件）
+*.zip
+MOX2048/
+YY0316/
+ZN0810/
+001.png
+002.png
+003.png
+1.png
+2.png
+3.png
+4.png
+5.png
+111.png
+1.md
+website
