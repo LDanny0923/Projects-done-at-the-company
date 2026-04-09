@@ -296,6 +296,14 @@ ${search_terms || '（未提供）'}`;
       return res.status(500).json({ error: 'AI返回格式解析失败，请重试', detail: e.message });
     }
 
+    // 过滤掉非法 category 的标注，避免前端显示乱码数字
+    const VALID_CATEGORIES = new Set(['core', 'non_descriptive', 'directional', 'infringing']);
+    for (const field of Object.values(result.fields || {})) {
+      if (Array.isArray(field.annotations)) {
+        field.annotations = field.annotations.filter(a => VALID_CATEGORIES.has(a.category));
+      }
+    }
+
     res.json(result);
   } catch (err) {
     if (err.name === 'AbortError') {
