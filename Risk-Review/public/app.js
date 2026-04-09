@@ -70,7 +70,7 @@ function getCategoryClass(cat) {
 }
 
 function getCategoryLabel(cat) {
-  const map = { core: '核心词', non_descriptive: '非描述词', directional: '指向性词', infringing: '疑似侵权词' };
+  const map = { core: '核心关键词', non_descriptive: '非描述词', directional: '指向性词', infringing: '同类注册词' };
   return map[cat] || cat;
 }
 
@@ -160,15 +160,17 @@ function renderResult(data) {
 
   for (const [key, label] of Object.entries(FIELD_LABELS)) {
     const field = data.fields?.[key];
+    // 只跳过未提供的字段，有内容就完整展示原文
     if (!field || !field.original || field.original === '（未提供）') continue;
 
-    const counts = countByCategory(field.annotations);
+    const annotations = field.annotations || [];
+    const counts = countByCategory(annotations);
     const countBadge = Object.entries(counts).map(([cat, n]) => {
       const cls = getCategoryClass(cat);
       return `<span class="tag ${cls.replace('hl-', 'tag-').replace('-core','core').replace('-non','non').replace('-dir','dir').replace('-inf','inf')}" style="font-size:11px;">${getCategoryLabel(cat)}: ${n}</span>`;
     }).join('');
 
-    const annotatedHtml = buildAnnotatedHtml(field.original, field.annotations);
+    const annotatedHtml = buildAnnotatedHtml(field.original, annotations);
 
     fieldsSection.innerHTML += `
       <div class="field-block">
@@ -196,6 +198,23 @@ function showError(msg) {
 }
 
 // ===== 提交逻辑 =====
+let timerInterval = null;
+
+function startLoadingTimer() {
+  let sec = 0;
+  const el = document.getElementById('loadingTimer');
+  el.textContent = '0s';
+  timerInterval = setInterval(() => {
+    sec++;
+    el.textContent = `${sec}s`;
+  }, 1000);
+}
+
+function stopLoadingTimer() {
+  clearInterval(timerInterval);
+  timerInterval = null;
+}
+
 document.getElementById('listingForm').addEventListener('submit', async (e) => {
   e.preventDefault();
 
@@ -217,6 +236,13 @@ document.getElementById('listingForm').addEventListener('submit', async (e) => {
   document.getElementById('btnText').classList.add('hidden');
   document.getElementById('btnLoading').classList.remove('hidden');
 
+  // 显示加载状态
+  document.getElementById('emptyState').classList.add('hidden');
+  document.getElementById('resultArea').classList.add('hidden');
+  document.getElementById('errorArea').classList.add('hidden');
+  document.getElementById('loadingState').classList.remove('hidden');
+  startLoadingTimer();
+
   try {
     const res = await fetch('/api/analyze', {
       method: 'POST',
@@ -231,13 +257,15 @@ document.getElementById('listingForm').addEventListener('submit', async (e) => {
       return;
     }
 
-    renderResult(data);
+    renderResult(mergeCustomKeywords(data));
   } catch (err) {
     showError('网络错误: ' + err.message);
   } finally {
+    stopLoadingTimer();
     btn.disabled = false;
     document.getElementById('btnText').classList.remove('hidden');
     document.getElementById('btnLoading').classList.add('hidden');
+    document.getElementById('loadingState').classList.add('hidden');
   }
 });
 
@@ -249,3 +277,72 @@ document.getElementById('loadSampleBtn').addEventListener('click', () => {
   document.getElementById('description').value = SAMPLE_DATA.description;
   document.getElementById('search_terms').value = SAMPLE_DATA.search_terms;
 });
+
+// ===== 主题切换 =====
+const themeBtn = document.getElementById('themeBtn');
+const isDark = () => document.body.classList.contains('dark');
+
+function applyTheme(dark) {
+  document.body.classList.toggle('dark', dark);
+  themeBtn.textContent = dark ? '🌙' : '☀️';
+  localStorage.setItem('theme', dark ? 'dark' : 'light');
+}
+
+themeBtn.addEventListener('click', () => applyTheme(!isDark()));
+
+// 初始化：读取上次偏好
+applyTheme(localStorage.getItem('theme') === 'dark');
+
+// ===== 词库（服务端加载，只读展示） =====
+let serverVocab = [];
+
+async function fetchVocab() {
+  try {
+    const res = await fetch('/api/vocab');
+    serverVocab = await res.json();
+  } catch { serverVocab = []; }
+  renderVocabTags();
+}
+
+function renderVocabTags() {
+  document.getElementById('customKwCount').textContent = serverVocab.length;
+  const container = document.getElementById('customKwTags');
+  if (serverVocab.length === 0) {
+    container.innerHTML = '<span style="font-size:12px;color:#bbb;">词库为空</span>';
+    return;
+  }
+  container.innerHTML = serverVocab.map(kw => {
+    const cls = getCategoryClass(kw.category).replace('hl-', 'tag-');
+    return `<span class="tag ${cls}" title="${escapeHtml(kw.reason || '')}">${escapeHtml(kw.word)}</span>`;
+  }).join('');
+}
+
+// 折叠/展开
+document.getElementById('customKwToggle').addEventListener('click', () => {
+  const body = document.getElementById('customKwBody');
+  const arrow = document.getElementById('customKwArrow');
+  const open = body.classList.toggle('open');
+  arrow.classList.toggle('open', open);
+});
+
+// 叠加词库到 AI 结果
+function mergeCustomKeywords(data) {
+  if (!serverVocab.length) return data;
+  for (const field of Object.values(data.fields || {})) {
+    if (!field?.original) continue;
+    const textLower = field.original.toLowerCase();
+    for (const kw of serverVocab) {
+      if (!textLower.includes(kw.word.toLowerCase())) continue;
+      const already = (field.annotations || []).some(a => a.word.toLowerCase() === kw.word.toLowerCase());
+      if (!already) {
+        if (!field.annotations) field.annotations = [];
+        field.annotations.push({ word: kw.word, category: kw.category, reason: kw.reason || '词库匹配' });
+      }
+    }
+  }
+  return data;
+}
+
+// 初始化
+fetchVocab();
+

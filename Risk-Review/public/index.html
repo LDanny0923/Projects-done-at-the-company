@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Listing 风险审核工具</title>
-  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="style.css?v=1.5.0" />
 </head>
 <body>
   <div class="layout">
@@ -20,10 +20,10 @@
 
       <div class="legend">
         <div class="legend-title">词汇标注说明</div>
-        <div class="legend-item"><span class="tag tag-core">核心关键词</span><span class="legend-desc">产品属性/功能词，合规</span></div>
+        <div class="legend-item"><span class="tag tag-core">核心关键词</span><span class="legend-desc">核心词组，需去商标局查询</span></div>
         <div class="legend-item"><span class="tag tag-non">非描述性词</span><span class="legend-desc">无实意/夸大词，建议删除</span></div>
-        <div class="legend-item"><span class="tag tag-dir">指向性词</span><span class="legend-desc">疑似品牌/IP词，需核查</span></div>
-        <div class="legend-item"><span class="tag tag-inf">疑似侵权词</span><span class="legend-desc">已注册商标，高风险</span></div>
+        <div class="legend-item"><span class="tag tag-dir">指向性词</span><span class="legend-desc">疑似品牌/IP词，需人工核查</span></div>
+        <div class="legend-item"><span class="tag tag-inf">同类注册词</span><span class="legend-desc">同类别已注册商标，高风险</span></div>
       </div>
 
       <form id="listingForm">
@@ -54,15 +54,80 @@
         </button>
       </form>
 
+      <!-- 词库预览（只读） -->
+      <div class="custom-kw-panel">
+        <div class="custom-kw-header" id="customKwToggle">
+          <span>📝 风险词库</span>
+          <span class="custom-kw-count" id="customKwCount">0</span>
+          <span class="custom-kw-arrow" id="customKwArrow">▾</span>
+        </div>
+        <div class="custom-kw-body" id="customKwBody">
+          <div class="custom-kw-tags" id="customKwTags"></div>
+          <a href="/admin" target="_blank" class="custom-kw-admin-link">⚙️ 管理员词库管理 →</a>
+        </div>
+      </div>
+
       <div id="loadSampleBtn" class="btn-sample">载入示例数据</div>
     </aside>
 
     <!-- 右侧结果区 -->
     <main class="panel-right">
       <div id="emptyState" class="empty-state">
-        <div class="empty-icon">📋</div>
-        <div class="empty-title">填写左侧 Listing 内容，点击开始审核</div>
-        <div class="empty-sub">AI 将自动扫描全文并标注风险词汇</div>
+        <div class="empty-guide">
+          <div class="guide-title">📋 使用说明</div>
+          <div class="guide-steps">
+            <div class="guide-step"><span class="step-num">1</span><span>在左侧粘贴亚马逊 Listing 文案（标题、卖点、描述、搜索词等）</span></div>
+            <div class="guide-step"><span class="step-num">2</span><span>点击「开始审核」，AI 将全文扫描并识别风险词汇</span></div>
+            <div class="guide-step"><span class="step-num">3</span><span>查看标注结果，重点关注高风险词并按建议修改</span></div>
+          </div>
+          <div class="guide-legend">
+            <div class="guide-legend-title">标注颜色说明</div>
+            <div class="guide-legend-grid">
+              <div><span class="tag tag-core">核心关键词</span><span class="guide-legend-desc">核心词组，需去商标局查询注册情况，不代表安全</span></div>
+              <div><span class="tag tag-non">非描述性词</span><span class="guide-legend-desc">无实意/夸大词（premium, amazing 等），建议删除或替换</span></div>
+              <div><span class="tag tag-dir">指向性词</span><span class="guide-legend-desc">疑似品牌/IP 词，需人工到谷歌或亚马逊进一步核查</span></div>
+              <div><span class="tag tag-inf">同类注册词</span><span class="guide-legend-desc">同类别已注册商标，存在直接侵权风险，建议立即处理</span></div>
+            </div>
+          </div>
+          <div class="guide-tip">💡 点击左下角「载入示例数据」可快速体验完整流程</div>
+        </div>
+      </div>
+
+      <div id="loadingState" class="hidden">
+        <div class="skeleton-wrap">
+          <div class="skeleton-header">
+            <div class="skel skel-long"></div>
+            <div class="skel skel-badge"></div>
+          </div>
+          <div class="skeleton-checklist">
+            <div class="skel skel-chip"></div>
+            <div class="skel skel-chip"></div>
+            <div class="skel skel-chip"></div>
+            <div class="skel skel-chip"></div>
+          </div>
+          <div class="skel skel-summary"></div>
+          <div class="skeleton-section">
+            <div class="skel skel-title"></div>
+            <div class="skel skel-line"></div>
+            <div class="skel skel-line skel-short"></div>
+            <div class="skel skel-line"></div>
+          </div>
+          <div class="skeleton-section">
+            <div class="skel skel-title"></div>
+            <div class="skel skel-line"></div>
+            <div class="skel skel-line skel-short"></div>
+          </div>
+          <div class="skeleton-section">
+            <div class="skel skel-title"></div>
+            <div class="skel skel-line"></div>
+            <div class="skel skel-line"></div>
+            <div class="skel skel-line skel-short"></div>
+          </div>
+          <div class="skeleton-scanning">
+            <span class="scan-dot"></span>
+            AI 正在扫描分析中…<span id="loadingTimer" class="loading-sub">0s</span>
+          </div>
+        </div>
       </div>
 
       <div id="resultArea" class="hidden">
@@ -104,6 +169,12 @@
     </main>
   </div>
 
-  <script src="app.js"></script>
+  <!-- 主题切换按钮 -->
+  <button id="themeBtn" class="theme-btn" title="切换主题">☀️</button>
+
+  <!-- 底部版权 -->
+  <div class="site-footer">亚声威格 © AI 创新 2026</div>
+
+  <script src="app.js?v=1.5.0"></script>
 </body>
 </html>
