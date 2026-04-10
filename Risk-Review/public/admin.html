@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>词库管理 — 管理员后台</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', sans-serif; background: #f0f2f5; color: #1a1a2e; min-height: 100vh; }
+
+    /* 登录遮罩 */
+    #loginMask { position: fixed; inset: 0; background: rgba(15,17,23,0.7); display: flex; align-items: center; justify-content: center; z-index: 999; backdrop-filter: blur(4px); }
+    .login-box { background: #fff; border-radius: 16px; padding: 36px; width: 360px; box-shadow: 0 20px 60px rgba(0,0,0,0.2); }
+    .login-box h2 { font-size: 20px; font-weight: 700; margin-bottom: 6px; }
+    .login-box p { font-size: 13px; color: #999; margin-bottom: 24px; }
+    .login-box input { width: 100%; border: 1px solid #dde2ea; border-radius: 8px; padding: 10px 14px; font-size: 14px; margin-bottom: 14px; }
+    .login-box input:focus { outline: none; border-color: #4a6cf7; }
+    .login-box .err { color: #e74c3c; font-size: 12px; margin-bottom: 10px; min-height: 16px; }
+    .btn-primary { width: 100%; padding: 12px; background: linear-gradient(135deg, #4a6cf7, #6a4cf7); color: #fff; border: none; border-radius: 8px; font-size: 14px; font-weight: 600; cursor: pointer; }
+    .btn-primary:hover { opacity: 0.9; }
+
+    /* 主体 */
+    .header { background: #fff; border-bottom: 1px solid #e8eaf0; padding: 16px 32px; display: flex; align-items: center; gap: 12px; }
+    .header h1 { font-size: 18px; font-weight: 700; }
+    .header a { margin-left: auto; font-size: 13px; color: #4a6cf7; text-decoration: none; }
+    .main { max-width: 1000px; margin: 32px auto; padding: 0 24px; display: flex; flex-direction: column; gap: 20px; }
+
+    .card { background: #fff; border-radius: 12px; padding: 24px; border: 1px solid #eaedf3; }
+    .card-title { font-size: 15px; font-weight: 700; margin-bottom: 16px; color: #1a1a2e; }
+
+    /* 添加表单 */
+    .add-row { display: flex; gap: 10px; flex-wrap: wrap; }
+    .add-row input, .add-row select { height: 38px; border: 1px solid #dde2ea; border-radius: 8px; padding: 0 12px; font-size: 13px; font-family: inherit; }
+    .add-row input:focus, .add-row select:focus { outline: none; border-color: #4a6cf7; }
+    .add-row .inp-word { flex: 2; min-width: 140px; }
+    .add-row .inp-cat { flex: 1; min-width: 130px; }
+    .add-row .inp-reason { flex: 3; min-width: 180px; }
+    .btn-add { height: 38px; padding: 0 20px; background: linear-gradient(135deg, #4a6cf7, #6a4cf7); color: #fff; border: none; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+    .btn-add:hover { opacity: 0.88; }
+
+    /* 上传区 */
+    .upload-row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+    .upload-hint { font-size: 12px; color: #999; margin-top: 8px; }
+    .upload-hint code { background: #f0f2f5; padding: 1px 5px; border-radius: 3px; font-size: 11px; }
+    .btn-upload { height: 38px; padding: 0 18px; background: #fff; color: #4a6cf7; border: 1px solid #4a6cf7; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; }
+    .btn-upload:hover { background: #f0f2ff; }
+    #uploadResult { font-size: 13px; color: #27ae60; }
+
+    /* 筛选 + 统计 */
+    .list-header { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; flex-wrap: wrap; }
+    .list-header select { height: 32px; border: 1px solid #dde2ea; border-radius: 6px; padding: 0 10px; font-size: 12px; font-family: inherit; }
+    .list-count { font-size: 13px; color: #999; margin-left: auto; }
+
+    /* 词汇表格 */
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th { text-align: left; padding: 8px 12px; background: #f8f9fc; color: #888; font-size: 11px; font-weight: 600; text-transform: uppercase; border-bottom: 1px solid #eaedf3; }
+    td { padding: 10px 12px; border-bottom: 1px solid #f0f2f5; vertical-align: middle; }
+    tr:last-child td { border-bottom: none; }
+    tr:hover td { background: #fafbff; }
+    .btn-del { background: none; border: none; color: #ccc; font-size: 16px; cursor: pointer; padding: 2px 6px; border-radius: 4px; transition: color 0.15s; }
+    .btn-del:hover { color: #e74c3c; }
+
+    /* 分类标签 */
+    .tag { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: 600; }
+    .tag-core    { background: #fff8c5; color: #7a6000; border: 1px solid #f0d060; }
+    .tag-non     { background: #ffe0e0; color: #9b2020; border: 1px solid #f5a0a0; }
+    .tag-dir     { background: #fff0d6; color: #8a4a00; border: 1px solid #ffc070; }
+    .tag-inf     { background: #ddeeff; color: #1040a0; border: 1px solid #80b0f0; }
+
+    .empty-tip { text-align: center; color: #ccc; padding: 32px; font-size: 14px; }
+    .toast { position: fixed; bottom: 32px; right: 32px; background: #1a1a2e; color: #fff; padding: 10px 20px; border-radius: 8px; font-size: 13px; opacity: 0; transition: opacity 0.3s; pointer-events: none; z-index: 9999; }
+    .toast.show { opacity: 1; }
+  </style>
+</head>
+<body>
+
+<!-- 登录遮罩 -->
+<div id="loginMask">
+  <div class="login-box">
+    <h2>🔐 管理员登录</h2>
+    <p>请输入管理员密码以访问词库后台</p>
+    <input type="password" id="pwdInput" placeholder="管理员密码" />
+    <div class="err" id="loginErr"></div>
+    <button class="btn-primary" onclick="doLogin()">登录</button>
+  </div>
+</div>
+
+<div id="adminMain" style="display:none;">
+  <div class="header">
+    <span style="font-size:22px;">📝</span>
+    <h1>词库管理后台</h1>
+    <a href="/">← 返回审核工具</a>
+  </div>
+
+  <div class="main">
+    <!-- 手动添加 -->
+    <div class="card">
+      <div class="card-title">手动添加词汇</div>
+      <div class="add-row">
+        <input class="inp-word" id="addWord" type="text" placeholder="词汇（必填）" />
+        <select class="inp-cat" id="addCat">
+          <option value="infringing">同类注册词</option>
+          <option value="directional">指向性词</option>
+          <option value="non_descriptive">非描述词</option>
+          <option value="core">核心关键词</option>
+        </select>
+        <input class="inp-reason" id="addReason" type="text" placeholder="备注说明（可选）" />
+        <button class="btn-add" onclick="addWord()">+ 添加</button>
+      </div>
+    </div>
+
+    <!-- 批量导入 -->
+    <div class="card">
+      <div class="card-title">批量导入</div>
+      <div class="upload-row">
+        <input type="file" id="fileInput" accept=".xlsx,.xls,.docx" style="display:none" onchange="uploadFile()" />
+        <button class="btn-upload" onclick="document.getElementById('fileInput').click()">📂 选择文件（Excel / Word）</button>
+        <span id="uploadResult"></span>
+      </div>
+      <div class="upload-hint">
+        Excel 格式：第一列 <code>词汇</code>，第二列 <code>分类</code>（core / non_descriptive / directional / infringing），第三列 <code>备注</code>（可选）<br/>
+        Word 格式：每行一条，列之间用 Tab 或逗号分隔，列顺序同上
+      </div>
+    </div>
+
+    <!-- 词库列表 -->
+    <div class="card">
+      <div class="card-title">当前词库</div>
+      <div class="list-header">
+        <select id="filterCat" onchange="renderTable()">
+          <option value="">全部分类</option>
+          <option value="infringing">同类注册词</option>
+          <option value="directional">指向性词</option>
+          <option value="non_descriptive">非描述词</option>
+          <option value="core">核心关键词</option>
+        </select>
+        <span class="list-count" id="listCount">共 0 条</span>
+      </div>
+      <table>
+        <thead><tr><th>#</th><th>词汇</th><th>分类</th><th>备注</th><th></th></tr></thead>
+        <tbody id="vocabTableBody"></tbody>
+      </table>
+      <div class="empty-tip" id="emptyTip" style="display:none">词库为空，请添加词汇</div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+let adminPwd = '';
+let vocabList = [];
+
+const CAT_LABELS = { core: '核心关键词', non_descriptive: '非描述词', directional: '指向性词', infringing: '同类注册词' };
+const CAT_CLASS  = { core: 'tag-core', non_descriptive: 'tag-non', directional: 'tag-dir', infringing: 'tag-inf' };
+
+function showToast(msg, isErr) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.style.background = isErr ? '#c0392b' : '#1a1a2e';
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2500);
+}
+
+async function doLogin() {
+  const pwd = document.getElementById('pwdInput').value.trim();
+  if (!pwd) { document.getElementById('loginErr').textContent = '请输入密码'; return; }
+  const res = await fetch('/api/vocab', { headers: { 'x-admin-password': pwd } });
+  // /api/vocab 是公开的，用一个管理员专用接口验证密码
+  const testRes = await fetch('/api/vocab/import', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'x-admin-password': pwd },
+    body: JSON.stringify([])
+  });
+  if (testRes.status === 401) {
+    document.getElementById('loginErr').textContent = '密码错误，请重试';
+    return;
+  }
+  adminPwd = pwd;
+  document.getElementById('loginMask').style.display = 'none';
+  document.getElementById('adminMain').style.display = '';
+  await loadVocab();
+}
+
+document.getElementById('pwdInput').addEventListener('keydown', e => { if (e.key === 'Enter') doLogin(); });
+
+async function loadVocab() {
+  const res = await fetch('/api/vocab');
+  vocabList = await res.json();
+  renderTable();
+}
+
+function renderTable() {
+  const filter = document.getElementById('filterCat').value;
+  const filtered = filter ? vocabList.filter(k => k.category === filter) : vocabList;
+  document.getElementById('listCount').textContent = `共 ${vocabList.length} 条${filter ? `（筛选 ${filtered.length} 条）` : ''}`;
+  const tbody = document.getElementById('vocabTableBody');
+  if (filtered.length === 0) {
+    tbody.innerHTML = '';
+    document.getElementById('emptyTip').style.display = '';
+    return;
+  }
+  document.getElementById('emptyTip').style.display = 'none';
+  tbody.innerHTML = filtered.map((kw, i) => {
+    const realIdx = vocabList.indexOf(kw);
+    return `<tr>
+      <td style="color:#bbb;font-size:11px;">${realIdx + 1}</td>
+      <td style="font-weight:600;">${esc(kw.word)}</td>
+      <td><span class="tag ${CAT_CLASS[kw.category] || 'tag-inf'}">${CAT_LABELS[kw.category] || kw.category}</span></td>
+      <td style="color:#888;">${esc(kw.reason || '—')}</td>
+      <td><button class="btn-del" onclick="deleteWord(${realIdx})" title="删除">×</button></td>
+    </tr>`;
+  }).join('');
+}
+
+function esc(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+async function addWord() {
+  const word = document.getElementById('addWord').value.trim();
+  const category = document.getElementById('addCat').value;
+  const reason = document.getElementById('addReason').value.trim();
+  if (!word) { showToast('请输入词汇', true); return; }
+  const res = await fetch('/api/vocab', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'x-admin-password': adminPwd },
+    body: JSON.stringify({ word, category, reason })
+  });
+  const data = await res.json();
+  if (!res.ok) { showToast(data.error, true); return; }
+  document.getElementById('addWord').value = '';
+  document.getElementById('addReason').value = '';
+  showToast(`已添加：${word}`);
+  await loadVocab();
+}
+
+document.getElementById('addWord').addEventListener('keydown', e => { if (e.key === 'Enter') addWord(); });
+
+async function deleteWord(idx) {
+  if (!confirm('确认删除这个词汇？')) return;
+  const res = await fetch(`/api/vocab/${idx}`, {
+    method: 'DELETE',
+    headers: { 'x-admin-password': adminPwd }
+  });
+  const data = await res.json();
+  if (!res.ok) { showToast(data.error, true); return; }
+  showToast('已删除');
+  await loadVocab();
+}
+
+async function uploadFile() {
+  const file = document.getElementById('fileInput').files[0];
+  if (!file) return;
+  const el = document.getElementById('uploadResult');
+  el.textContent = '上传中...';
+  el.style.color = '#888';
+  const form = new FormData();
+  form.append('file', file);
+  const res = await fetch('/api/vocab/upload', {
+    method: 'POST',
+    headers: { 'x-admin-password': adminPwd },
+    body: form
+  });
+  const data = await res.json();
+  document.getElementById('fileInput').value = '';
+  if (!res.ok) { el.textContent = '失败：' + data.error; el.style.color = '#e74c3c'; return; }
+  el.textContent = `成功导入 ${data.added} 条，跳过 ${data.skipped} 条，共 ${data.total} 条`;
+  el.style.color = '#27ae60';
+  await loadVocab();
+}
+</script>
+</body>
+</html>
