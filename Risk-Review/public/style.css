@@ -493,9 +493,12 @@ textarea::placeholder { color: #bbb; }
 .custom-kw-body {
   max-height: 0;
   overflow: hidden;
-  transition: max-height 0.25s ease;
+  transition: max-height 0.3s ease;
 }
-.custom-kw-body.open { max-height: 400px; }
+.custom-kw-body.open {
+  max-height: 2000px;
+  overflow-y: auto;
+}
 
 .custom-kw-input-row {
   display: flex;
@@ -754,9 +757,9 @@ body.dark .tm-live      { background: #3a1010; color: #e07070; }
 .kb-entry-title { font-size: 12px; font-weight: 600; color: #1a1a2e; flex: 1; }
 .kb-entry-body {
   max-height: 0; overflow: hidden;
-  transition: max-height 0.25s ease;
+  transition: max-height 0.3s ease;
 }
-.kb-entry-body.open { max-height: 600px; }
+.kb-entry-body.open { max-height: 2000px; }
 .kb-entry-content { padding: 8px 10px 10px; border-top: 1px solid #f0f2f8; }
 .kb-field { margin-bottom: 6px; }
 .kb-field-label { font-size: 10px; font-weight: 600; color: #999; text-transform: uppercase; letter-spacing: 0.4px; margin-bottom: 2px; }
