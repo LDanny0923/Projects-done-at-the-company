@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Listing 风险审核工具</title>
-  <link rel="stylesheet" href="style.css?v=1.5.0" />
+  <link rel="stylesheet" href="style.css?v=1.7.0" />
 </head>
 <body>
   <div class="layout">
@@ -54,21 +54,103 @@
         </button>
       </form>
 
-      <!-- 词库预览（只读） -->
+      <!-- 词汇库 -->
       <div class="custom-kw-panel">
         <div class="custom-kw-header" id="customKwToggle">
-          <span>📝 风险词库</span>
+          <span>📝 词汇库</span>
           <span class="custom-kw-count" id="customKwCount">0</span>
           <span class="custom-kw-arrow" id="customKwArrow">▾</span>
         </div>
         <div class="custom-kw-body" id="customKwBody">
           <div class="custom-kw-tags" id="customKwTags"></div>
-          <a href="/admin" target="_blank" class="custom-kw-admin-link">⚙️ 管理员词库管理 →</a>
+          <!-- 管理员词库编辑区（默认隐藏） -->
+          <div id="vocabAdminArea" class="admin-edit-area hidden">
+            <div class="admin-add-row">
+              <input id="vocabWord" type="text" placeholder="词汇" />
+              <select id="vocabCat">
+                <option value="infringing">同类注册词</option>
+                <option value="directional">指向性词</option>
+                <option value="non_descriptive">非描述性词</option>
+                <option value="core">核心关键词</option>
+              </select>
+              <input id="vocabReason" type="text" placeholder="备注（可选）" />
+              <button id="vocabAddBtn" class="btn-admin-add">添加</button>
+            </div>
+            <a href="/admin" target="_blank" class="custom-kw-admin-link">⚙️ 完整词库管理 →</a>
+          </div>
         </div>
+      </div>
+
+      <!-- 知识库 -->
+      <div class="custom-kw-panel">
+        <div class="custom-kw-header" id="kbToggle">
+          <span>📚 知识库</span>
+          <span class="custom-kw-count" id="kbCount">0</span>
+          <span class="custom-kw-arrow" id="kbArrow">▾</span>
+        </div>
+        <div class="custom-kw-body" id="kbBody">
+          <div id="kbList"></div>
+          <!-- 管理员知识库编辑区（默认隐藏） -->
+          <div id="kbAdminArea" class="admin-edit-area hidden">
+            <button id="kbAddBtn" class="btn-admin-add" style="width:100%;margin-top:8px">+ 新增知识条目</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 管理员解锁 -->
+      <div class="admin-lock-bar">
+        <span id="adminStatus" class="admin-status-text">普通员工模式</span>
+        <button id="adminToggleBtn" class="btn-admin-lock">🔐 主管登录</button>
       </div>
 
       <div id="loadSampleBtn" class="btn-sample">载入示例数据</div>
     </aside>
+
+    <!-- 管理员登录弹窗 -->
+    <div id="adminLoginModal" class="modal-mask hidden">
+      <div class="modal-box">
+        <div class="modal-title">🔐 主管身份验证</div>
+        <p class="modal-sub">输入管理员密码以解锁词汇库和知识库编辑权限</p>
+        <input id="adminPwdInput" type="password" class="modal-input" placeholder="请输入管理员密码" />
+        <div id="adminLoginErr" class="modal-err"></div>
+        <div class="modal-actions">
+          <button id="adminLoginCancelBtn" class="btn-modal-cancel">取消</button>
+          <button id="adminLoginConfirmBtn" class="btn-modal-confirm">确认登录</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 知识库新增/编辑弹窗 -->
+    <div id="kbEditModal" class="modal-mask hidden">
+      <div class="modal-box modal-box-lg">
+        <div class="modal-title" id="kbEditTitle">新增知识条目</div>
+        <div class="kb-edit-form">
+          <label>分类</label>
+          <select id="kbEditCat">
+            <option value="core">核心关键词</option>
+            <option value="non_descriptive">非描述性词汇</option>
+            <option value="directional">指向性词汇</option>
+            <option value="infringing">同类注册词</option>
+          </select>
+          <label>标题</label>
+          <input id="kbEditTitleInput" type="text" placeholder="条目标题" />
+          <label>定义</label>
+          <textarea id="kbEditDef" rows="2" placeholder="词汇定义和含义说明"></textarea>
+          <label>判断标准</label>
+          <textarea id="kbEditCriteria" rows="3" placeholder="多条标准用换行分隔，以 ① ② ③ 开头"></textarea>
+          <label>示例词汇</label>
+          <input id="kbEditExamples" type="text" placeholder="用逗号分隔" />
+          <label>处理方式</label>
+          <input id="kbEditAction" type="text" placeholder="遇到此类词应如何处理" />
+          <label>补充说明</label>
+          <textarea id="kbEditNote" rows="2" placeholder="（可选）特殊案例说明"></textarea>
+        </div>
+        <div class="modal-actions">
+          <button id="kbEditCancelBtn" class="btn-modal-cancel">取消</button>
+          <button id="kbEditSaveBtn" class="btn-modal-confirm">保存</button>
+        </div>
+      </div>
+    </div>
 
     <!-- 右侧结果区 -->
     <main class="panel-right">
@@ -175,6 +257,6 @@
   <!-- 底部版权 -->
   <div class="site-footer">亚声威格 © AI 创新 2026</div>
 
-  <script src="app.js?v=1.5.0"></script>
+  <script src="app.js?v=1.7.0"></script>
 </body>
 </html>

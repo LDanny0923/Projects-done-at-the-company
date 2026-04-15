@@ -121,6 +121,67 @@ app.post('/api/vocab/upload', requireAdmin, upload.single('file'), async (req, r
   }
 });
 
+// ===== 知识库 API =====
+const KB_FILE = path.join(__dirname, 'data', 'knowledge_base.json');
+if (!fs.existsSync(KB_FILE)) fs.writeFileSync(KB_FILE, '[]');
+
+function loadKB() {
+  try { return JSON.parse(fs.readFileSync(KB_FILE, 'utf8')); }
+  catch { return []; }
+}
+function saveKB(list) {
+  fs.writeFileSync(KB_FILE, JSON.stringify(list, null, 2));
+}
+
+// 公开：读取知识库
+app.get('/api/kb', (req, res) => {
+  res.json(loadKB());
+});
+
+// 管理员：添加条目
+app.post('/api/kb', requireAdmin, (req, res) => {
+  const { title, category, definition, criteria, examples, action, note } = req.body;
+  if (!title || !category) return res.status(400).json({ error: '缺少 title 或 category' });
+  const list = loadKB();
+  const entry = { id: 'kb_' + Date.now(), title, category, definition: definition || '', criteria: criteria || '', examples: examples || '', action: action || '', note: note || '' };
+  list.push(entry);
+  saveKB(list);
+  res.json({ ok: true, total: list.length, entry });
+});
+
+// 管理员：更新条目
+app.put('/api/kb/:idx', requireAdmin, (req, res) => {
+  const idx = parseInt(req.params.idx);
+  const list = loadKB();
+  if (idx < 0 || idx >= list.length) return res.status(404).json({ error: '索引不存在' });
+  const fields = ['title', 'category', 'definition', 'criteria', 'examples', 'action', 'note'];
+  for (const f of fields) {
+    if (req.body[f] !== undefined) list[idx][f] = req.body[f];
+  }
+  saveKB(list);
+  res.json({ ok: true, entry: list[idx] });
+});
+
+// 管理员：删除条目
+app.delete('/api/kb/:idx', requireAdmin, (req, res) => {
+  const idx = parseInt(req.params.idx);
+  const list = loadKB();
+  if (idx < 0 || idx >= list.length) return res.status(404).json({ error: '索引不存在' });
+  list.splice(idx, 1);
+  saveKB(list);
+  res.json({ ok: true, total: list.length });
+});
+
+// ===== 管理员鉴权接口（主页面用） =====
+// 注意：始终返回 200，避免 Zeabur 等代理拦截 401 并替换为 HTML，导致前端 JSON 解析失败
+app.post('/api/admin/verify', (req, res) => {
+  const { password } = req.body;
+  if (!process.env.ADMIN_PASSWORD || password !== process.env.ADMIN_PASSWORD) {
+    return res.json({ ok: false, error: process.env.ADMIN_PASSWORD ? '密码错误' : '服务端未配置管理员密码' });
+  }
+  res.json({ ok: true });
+});
+
 // 管理员页面
 app.get('/admin', (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'admin.html'));
@@ -196,7 +257,7 @@ const SYSTEM_PROMPT = `你是一名专业的亚马逊Listing商标侵权风险�
   "risk_level": "high|medium|low",
   "risk_score": 0到100的数字,
   "risk_summary": "中文风险概述（2-3句话）",
-  "top_risks": [{"word": "词汇", "reason": "原因", "suggestion": "建议替换为"}],
+  "top_risks": [{"word": "词汇", "reason": "原因", "suggestion": "基于原文上下文推导的替换建议"}],
   "checklist": {
     "has_brand_words": true或false,
     "has_ip_words": true或false,
@@ -212,7 +273,13 @@ const SYSTEM_PROMPT = `你是一名专业的亚马逊Listing商标侵权风险�
 - 每个词只标注一次，选择最高风险等级
 - infringing类词必须强调"同类别"注册，避免跨类误判
 - 影视IP名称（如 The Summer I Turned Pretty）、知名饮品/品牌（如 Coors）等属于infringing或directional类
-- reason字段必须用中文`;
+- reason字段必须用中文
+- top_risks[].suggestion 必须基于原文内容推导，不得凭空造词：
+  1. 优先从其他字段（description/bullets/title）中找到已有的客观描述词汇作为替换候选
+  2. 若原文有可直接复用的词组（如 description 中的"elegant"、"lightweight"），直接引用
+  3. 对 non_descriptive 类：从原文中找能客观表达同等意思的替代词，或直接建议删除该词
+  4. 对 infringing/directional 类：说明应删除该词并补充来自原文的产品特征词作为填充
+  5. suggestion 的格式：给出1-2个具体可替换的词/词组，不要输出泛泛的"替换为更客观的描述"这类模糊建议`;
 
 app.post('/api/analyze', async (req, res) => {
   const { ad_keywords, title, bullets, description, search_terms } = req.body;
@@ -312,6 +379,195 @@ ${search_terms || '（未提供）'}`;
     console.error('Server error:', err);
     res.status(500).json({ error: '服务器错误: ' + err.message });
   }
+});
+
+// ===== Playwright 商标查询 =====
+let pwBrowser = null;
+let usptoPage = null;
+let tmdnPage = null;
+const tmMutex = { uspto: false, tmdn: false };
+
+async function getPWBrowser() {
+  if (pwBrowser?.isConnected()) return pwBrowser;
+  const { chromium } = require('playwright');
+  const os = require('os');
+
+  // 找已安装的 chromium-XXXX 目录（非 headless-shell）
+  const playwrightDir = path.join(
+    process.env.LOCALAPPDATA || path.join(os.homedir(), '.cache'),
+    'ms-playwright'
+  );
+  let executablePath;
+  if (fs.existsSync(playwrightDir)) {
+    const dirs = fs.readdirSync(playwrightDir);
+    const chromiumDir = dirs.find(d => /^chromium-\d+$/.test(d));
+    if (chromiumDir) {
+      const candidates = [
+        path.join(playwrightDir, chromiumDir, 'chrome-win64', 'chrome.exe'),
+        path.join(playwrightDir, chromiumDir, 'chrome-win', 'chrome.exe'),
+        path.join(playwrightDir, chromiumDir, 'chrome-linux', 'chrome'),
+        path.join(playwrightDir, chromiumDir, 'chrome-mac', 'Chromium.app', 'Contents', 'MacOS', 'Chromium'),
+      ];
+      executablePath = candidates.find(p => fs.existsSync(p));
+    }
+  }
+
+  // 找不到 Playwright 内置的则 fallback 到系统 Chrome
+  if (!executablePath) {
+    const systemChromes = [
+      path.join(os.homedir(), 'AppData', 'Local', 'Google', 'Chrome', 'Application', 'chrome.exe'),
+      '/c/Users/Administrator/AppData/Local/Google/Chrome/Application/chrome.exe',
+      'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
+      'C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe',
+    ];
+    executablePath = systemChromes.find(p => fs.existsSync(p));
+  }
+  if (!executablePath) throw new Error('未找到 Chromium，请运行: npx playwright install chromium');
+  console.log('🌐 Chromium:', executablePath);
+
+  pwBrowser = await chromium.launch({
+    headless: true,
+    executablePath,
+    args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage', '--headless=new'],
+  });
+  pwBrowser.on('disconnected', () => { pwBrowser = null; usptoPage = null; tmdnPage = null; });
+  return pwBrowser;
+}
+
+async function ensurePage(site) {
+  const isUspoto = site === 'uspto';
+  const stored = isUspoto ? usptoPage : tmdnPage;
+  if (stored && !stored.isClosed()) return stored;
+
+  const b = await getPWBrowser();
+  const ctx = await b.newContext({
+    userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+  });
+  const page = await ctx.newPage();
+
+  if (isUspoto) {
+    console.log('🔍 初始化 USPTO 页面...');
+    await page.goto('https://tmsearch.uspto.gov/search/search-information', {
+      waitUntil: 'domcontentloaded', timeout: 30000,
+    });
+    usptoPage = page;
+    console.log('✅ USPTO 页面就绪');
+  } else {
+    console.log('🔍 初始化 TMDN 页面...');
+    await page.goto('https://www.tmdn.org/tmview/', {
+      waitUntil: 'domcontentloaded', timeout: 30000,
+    });
+    tmdnPage = page;
+    console.log('✅ TMDN 页面就绪');
+  }
+  return page;
+}
+
+async function withMutex(key, fn) {
+  while (tmMutex[key]) await new Promise(r => setTimeout(r, 80));
+  tmMutex[key] = true;
+  try { return await fn(); } finally { tmMutex[key] = false; }
+}
+
+async function queryUSPTO(word) {
+  return withMutex('uspto', async () => {
+    let page;
+    try {
+      page = await ensurePage('uspto');
+      const data = await page.evaluate(async (w) => {
+        const body = {
+          query: { bool: { must: [{ bool: { should: [
+            { match_phrase: { WM: { query: w, boost: 5 } } },
+            { match: { WM: { query: w, boost: 2 } } },
+            { match_phrase: { PM: { query: w, boost: 2 } } },
+          ]}}]}},
+          size: 20, from: 0, track_total_hits: true,
+          _source: ['wordmark', 'alive', 'internationalClass', 'ownerName', 'cancelDate', 'registrationDate'],
+        };
+        const r = await fetch('/prod-stage-v1-0-0/tmsearch', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+          body: JSON.stringify(body),
+        });
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return r.json();
+      }, word);
+
+      const hits = (data.hits?.hits || []).map(h => ({
+        wordmark: h.source.wordmark || '',
+        alive: !!h.source.alive,
+        classes: h.source.internationalClass || [],
+        owner: ((h.source.ownerName || [])[0] || '').replace(/\s*\([^)]*\)\s*$/, '').trim(),
+        registrationDate: (h.source.registrationDate || '').slice(0, 10) || null,
+      }));
+      return { source: 'USPTO', total: data.hits?.totalValue || 0, aliveCount: hits.filter(h => h.alive).length, hits };
+    } catch (e) {
+      usptoPage = null;
+      throw e;
+    }
+  });
+}
+
+async function queryTMDN(word) {
+  return withMutex('tmdn', async () => {
+    let page;
+    try {
+      page = await ensurePage('tmdn');
+      const data = await page.evaluate(async (w) => {
+        const body = {
+          page: '1', pageSize: '10', criteria: 'C', basicSearch: w, newPage: true,
+          fields: ['ST13', 'tmName', 'tmOffice', 'tradeMarkStatus', 'niceClass', 'applicantName'],
+        };
+        const r = await fetch('/tmview/api/search/results?translate=true', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json; charset=utf-8', 'Accept': 'application/json' },
+          body: JSON.stringify(body),
+        });
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return r.json();
+      }, word);
+
+      const marks = (data.tradeMarks || []).slice(0, 5).map(m => ({
+        name: m.tmName || '',
+        status: m.tradeMarkStatus || '',
+        office: m.tmOffice || '',
+        classes: m.niceClass || [],
+        applicant: (m.applicantName || [])[0] || '',
+      }));
+      const aliveKw = ['注册', 'registered', 'valid', '有效'];
+      const aliveCount = marks.filter(m => aliveKw.some(k => (m.status || '').toLowerCase().includes(k))).length;
+      return { source: 'TMDN', total: data.tradeMarks?.length || 0, aliveCount, hits: marks };
+    } catch (e) {
+      tmdnPage = null;
+      throw e;
+    }
+  });
+}
+
+app.post('/api/trademark/query', async (req, res) => {
+  const { words } = req.body;
+  if (!Array.isArray(words) || !words.length) {
+    return res.status(400).json({ error: '需要 words 数组' });
+  }
+  const unique = [...new Set(words.map(w => String(w || '').trim()).filter(Boolean))].slice(0, 15);
+
+  const results = {};
+  // USPTO + TMDN 并发跑，各自内部保持串行
+  await Promise.all(unique.map(async (word) => {
+    const [usptoRes, tmdnRes] = await Promise.allSettled([
+      queryUSPTO(word),
+      Promise.race([
+        queryTMDN(word),
+        new Promise((_, rej) => setTimeout(() => rej(new Error('TMDN timeout')), 20000)),
+      ]),
+    ]);
+    results[word] = {
+      uspto: usptoRes.status === 'fulfilled' ? usptoRes.value : { error: usptoRes.reason?.message, source: 'USPTO', total: 0, aliveCount: 0, hits: [] },
+      tmdn: tmdnRes.status === 'fulfilled' ? tmdnRes.value : { error: tmdnRes.reason?.message, source: 'TMDN', total: 0, aliveCount: 0, hits: [] },
+    };
+  }));
+
+  res.json({ results });
 });
 
 const PORT = process.env.PORT || 3000;
