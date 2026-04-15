@@ -471,40 +471,36 @@ async function withMutex(key, fn) {
 
 async function queryUSPTO(word) {
   return withMutex('uspto', async () => {
-    let page;
-    try {
-      page = await ensurePage('uspto');
-      const data = await page.evaluate(async (w) => {
-        const body = {
-          query: { bool: { must: [{ bool: { should: [
-            { match_phrase: { WM: { query: w, boost: 5 } } },
-            { match: { WM: { query: w, boost: 2 } } },
-            { match_phrase: { PM: { query: w, boost: 2 } } },
-          ]}}]}},
-          size: 20, from: 0, track_total_hits: true,
-          _source: ['wordmark', 'alive', 'internationalClass', 'ownerName', 'cancelDate', 'registrationDate'],
-        };
-        const r = await fetch('/prod-stage-v1-0-0/tmsearch', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-          body: JSON.stringify(body),
-        });
-        if (!r.ok) throw new Error('HTTP ' + r.status);
-        return r.json();
-      }, word);
-
-      const hits = (data.hits?.hits || []).map(h => ({
-        wordmark: h.source.wordmark || '',
-        alive: !!h.source.alive,
-        classes: h.source.internationalClass || [],
-        owner: ((h.source.ownerName || [])[0] || '').replace(/\s*\([^)]*\)\s*$/, '').trim(),
-        registrationDate: (h.source.registrationDate || '').slice(0, 10) || null,
-      }));
-      return { source: 'USPTO', total: data.hits?.totalValue || 0, aliveCount: hits.filter(h => h.alive).length, hits };
-    } catch (e) {
-      usptoPage = null;
-      throw e;
-    }
+    const body = {
+      query: { bool: { must: [{ bool: { should: [
+        { match_phrase: { WM: { query: word, boost: 5 } } },
+        { match: { WM: { query: word, boost: 2 } } },
+        { match_phrase: { PM: { query: word, boost: 2 } } },
+      ]}}]}},
+      size: 20, from: 0, track_total_hits: true,
+      _source: ['wordmark', 'alive', 'internationalClass', 'ownerName', 'cancelDate', 'registrationDate'],
+    };
+    const r = await fetch('https://tmsearch.uspto.gov/prod-stage-v1-0-0/tmsearch', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Accept': 'application/json',
+        'Origin': 'https://tmsearch.uspto.gov',
+        'Referer': 'https://tmsearch.uspto.gov/search/search-information',
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+      },
+      body: JSON.stringify(body),
+    });
+    if (!r.ok) throw new Error('USPTO HTTP ' + r.status);
+    const data = await r.json();
+    const hits = (data.hits?.hits || []).map(h => ({
+      wordmark: h.source.wordmark || '',
+      alive: !!h.source.alive,
+      classes: h.source.internationalClass || [],
+      owner: ((h.source.ownerName || [])[0] || '').replace(/\s*\([^)]*\)\s*$/, '').trim(),
+      registrationDate: (h.source.registrationDate || '').slice(0, 10) || null,
+    }));
+    return { source: 'USPTO', total: data.hits?.totalValue || 0, aliveCount: hits.filter(h => h.alive).length, hits };
   });
 }
 
