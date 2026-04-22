@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>安全审核 AI 助手</title>
+  <link rel="stylesheet" href="panel.css">
+</head>
+<body>
+  <!-- 顶栏 -->
+  <div class="header">
+    <span class="header-title">🔒 安全审核 AI 助手</span>
+    <div class="header-actions">
+      <button class="settings-btn" id="helpBtn" title="使用说明">?</button>
+      <button class="settings-btn" id="settingsBtn" title="设置">⚙</button>
+    </div>
+  </div>
+
+  <!-- Tab 切换 -->
+  <div class="tabs">
+    <button class="tab active" data-tab="audit">审核备注</button>
+    <button class="tab" data-tab="comms">对接文案</button>
+    <button class="tab" data-tab="ip">IP 分析</button>
+  </div>
+
+  <!-- ===== 模块1：审核备注 ===== -->
+  <div class="tab-content active" id="tab-audit">
+    <div class="page-info" id="pageInfo">
+      <div class="page-url" id="pageUrl">加载中...</div>
+      <div class="page-type" id="pageType"></div>
+    </div>
+    <button class="btn-primary" id="analyzeBtn">分析当前页面</button>
+    <button class="btn-secondary" id="clearAuditBtn">清空当前结果</button>
+    <div class="output-section" id="auditOutput" style="display:none">
+      <div class="output-label">
+        风险等级：<span class="risk-badge" id="riskBadge"></span>
+        <span class="product-type" id="productTypeBadge"></span>
+      </div>
+      <textarea class="output-text" id="auditText" rows="10" readonly></textarea>
+      <button class="btn-copy" id="copyAuditBtn">复制到剪贴板</button>
+      <button class="btn-send" id="sendToCommsBtn">→ 发送到对接文案</button>
+      <div class="mod-section" id="modSection" style="display:none">
+        <div class="output-label">改款建议（图案型）</div>
+        <div class="mod-text" id="modText"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== 模块2：对接文案 ===== -->
+  <div class="tab-content" id="tab-comms">
+    <div class="input-label">粘贴审核备注内容</div>
+    <textarea class="input-text" id="auditNotesInput" rows="8" placeholder="将审核备注粘贴到这里..."></textarea>
+    <button class="btn-primary" id="generateCommsBtn">生成对接文案</button>
+    <button class="btn-secondary" id="clearCommsBtn">清空输入与结果</button>
+    <div class="candidates" id="commsOutput" style="display:none">
+      <div class="output-label">选择一个版本</div>
+      <div id="candidateList"></div>
+      <button class="btn-copy" id="copyCommsBtn" style="display:none">复制选中版本</button>
+    </div>
+  </div>
+
+  <!-- ===== 模块3：IP 分析 ===== -->
+  <div class="tab-content" id="tab-ip">
+    <!-- SKU 查询 -->
+    <div class="form-group">
+      <label class="input-label">SKU / ID 快查</label>
+      <div class="sku-lookup-row">
+        <input type="text" class="input-field" id="skuInput" placeholder="输入 SKU 或 ID，如 RE8671">
+        <button class="btn-secondary" id="skuLookupBtn">查询</button>
+      </div>
+      <div class="sku-result" id="skuResult" style="display:none"></div>
+    </div>
+    <div class="section-divider"></div>
+    <div class="form-group">
+      <label class="input-label">IP 名称（可选，如"哈利波特"）<span class="tip">可拖入文字 · 填写后准确率更高</span></label>
+      <input type="text" class="input-field" id="ipNameInput" placeholder="可只填名称直接匹配已有 IP">
+    </div>
+    <div class="form-group">
+      <label class="input-label">产品描述（可选）<span class="tip">可拖入文字</span></label>
+      <textarea class="input-text" id="ipDescInput" rows="4" placeholder="可补充设计元素、用途、风格；也可只传名称或图片"></textarea>
+    </div>
+    <div class="form-group">
+      <label class="input-label">产品图片（可选）</label>
+      <div class="upload-area" id="uploadArea">
+        <input type="file" id="imageInput" accept="image/*" style="display:none">
+        <div class="upload-placeholder" id="uploadPlaceholder">点击或拖拽上传图片</div>
+        <img class="preview-img" id="previewImg" style="display:none">
+      </div>
+    </div>
+    <button class="btn-primary" id="analyzeIpBtn">开始 IP 分析</button>
+    <button class="btn-secondary" id="clearIpBtn">清空图片与结果</button>
+    <div class="ip-result" id="ipOutput" style="display:none">
+      <div class="result-row">
+        <span class="result-label">分析模式</span>
+        <span id="analysisMode"></span>
+      </div>
+      <div class="result-row">
+        <span class="result-label">匹配文档</span>
+        <span id="matchedDoc"></span>
+      </div>
+      <div class="result-row" id="ipStatsRow" style="display:none">
+        <span class="result-label">历史记录</span>
+        <span id="ipStatsText"></span>
+      </div>
+      <div class="result-section" id="candidateDocsSection" style="display:none">
+        <div class="result-label">候选 IP 文档</div>
+        <div class="result-text" id="candidateDocsText"></div>
+      </div>
+      <div class="result-section" id="inferredSignalsSection" style="display:none">
+        <div class="result-label">图片识别关键词</div>
+        <div class="result-text" id="inferredSignalsText"></div>
+      </div>
+      <div class="result-section" id="trademarkSection" style="display:none">
+        <div class="result-label">商标注册情况</div>
+        <div class="result-text" id="trademarkText"></div>
+      </div>
+      <div class="result-row">
+        <span class="result-label">风险等级</span>
+        <span class="risk-badge" id="ipRiskBadge"></span>
+      </div>
+      <div class="result-section">
+        <div class="result-label">识别到的 IP 元素</div>
+        <div class="result-text" id="ipElements"></div>
+      </div>
+      <div class="result-section">
+        <div class="result-label">元素差异分析</div>
+        <div class="result-text" id="elementDiffs"></div>
+      </div>
+      <div class="result-section">
+        <div class="result-label">组合搭配可行性</div>
+        <div class="result-text" id="combinationFeasibility"></div>
+      </div>
+      <div class="result-section" id="modSectionIp" style="display:none">
+        <div class="result-label">改款建议</div>
+        <div class="result-text" id="ipModSuggestions"></div>
+      </div>
+      <button class="btn-copy" id="copyIpBtn">复制分析结果</button>
+    </div>
+  </div>
+
+  <!-- 使用说明弹窗 -->
+  <div class="modal-overlay" id="helpModal" style="display:none">
+    <div class="modal help-modal">
+      <div class="modal-title">📖 使用说明</div>
+      <div class="help-section">
+        <div class="help-tab-title">🔍 审核备注</div>
+        <div class="help-desc">打开目标商品页面，点击「分析当前页面」，AI 自动提取页面内容并生成审核备注，标注风险等级与产品类型。图案型产品会附带改款建议。</div>
+      </div>
+      <div class="help-section">
+        <div class="help-tab-title">✉️ 对接文案</div>
+        <div class="help-desc">将审核备注粘贴进来（或从审核备注页点「→ 发送到对接文案」），点击「生成对接文案」，选择一个版本后复制。</div>
+      </div>
+      <div class="help-section">
+        <div class="help-tab-title">🎨 IP 分析</div>
+        <div class="help-desc">输入 IP 名称、产品描述或上传图片（三选一或组合），点击「开始 IP 分析」。<strong>填写 IP 名称准确率更高</strong>，可直接匹配内部文档。也可用 SKU 快查历史审核记录。</div>
+      </div>
+      <div class="help-section">
+        <div class="help-tab-title">⚙️ 首次使用</div>
+        <div class="help-desc">点击右上角 ⚙ 设置后端地址和 Extension Secret，保存后点「测试连接」确认正常。</div>
+      </div>
+      <div class="modal-btns">
+        <button class="btn-save" id="closeHelpBtn">知道了</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 设置弹窗 -->
+  <div class="modal-overlay" id="settingsModal" style="display:none">
+    <div class="modal">
+      <div class="modal-title">插件设置</div>
+      <div class="form-group">
+        <label class="input-label">后端地址</label>
+        <input type="text" class="input-field" id="backendUrlInput" placeholder="https://your-backend.zeabur.app">
+      </div>
+      <div class="form-group">
+        <label class="input-label">Extension Secret</label>
+        <input type="password" class="input-field" id="secretInput" placeholder="与后端 EXTENSION_SECRET 一致">
+      </div>
+      <div class="modal-btns">
+        <button class="btn-save" id="saveSettingsBtn">保存</button>
+        <button class="btn-cancel" id="cancelSettingsBtn">取消</button>
+      </div>
+      <div class="health-check">
+        <button class="btn-link" id="testConnectionBtn">测试连接</button>
+        <span id="healthResult"></span>
+      </div>
+    </div>
+  </div>
+
+  <!-- 全局加载遮罩 -->
+  <div class="loading-overlay" id="loadingOverlay" style="display:none">
+    <div class="spinner"></div>
+    <div class="loading-text" id="loadingText">AI 分析中...</div>
+  </div>
+
+  <!-- Toast 提示 -->
+  <div class="toast" id="toast"></div>
+
+  <div style="text-align:center;padding:10px 0 6px;font-size:11px;color:#9ca3af;">亚声威格 © AI 创新 2026</div>
+
+  <script src="panel.js"></script>
+</body>
+</html>

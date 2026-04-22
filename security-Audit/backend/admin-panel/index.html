@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>审核助手 - 文档管理</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #f5f6fa; padding: 24px; }
+    h1 { font-size: 20px; margin-bottom: 24px; color: #1a1a2e; }
+    h2 { font-size: 15px; margin: 20px 0 12px; color: #333; }
+    .card { background: white; border-radius: 8px; padding: 20px; box-shadow: 0 1px 4px rgba(0,0,0,0.08); margin-bottom: 20px; }
+    .form-row { display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-end; margin-bottom: 12px; }
+    label { font-size: 13px; color: #555; margin-bottom: 4px; display: block; }
+    input, select { padding: 8px 12px; border: 1px solid #ddd; border-radius: 6px; font-size: 14px; }
+    input[type="password"] { width: 220px; }
+    input[type="file"] { width: 260px; }
+    select { width: 180px; }
+    button { padding: 8px 18px; background: #4f46e5; color: white; border: none; border-radius: 6px; cursor: pointer; font-size: 14px; }
+    button:hover { background: #4338ca; }
+    button.danger { background: #dc2626; }
+    button.danger:hover { background: #b91c1c; }
+    .msg { padding: 10px 14px; border-radius: 6px; font-size: 13px; margin-top: 10px; }
+    .msg.ok { background: #dcfce7; color: #166534; }
+    .msg.err { background: #fee2e2; color: #991b1b; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th { text-align: left; padding: 8px 12px; background: #f8f9fb; border-bottom: 1px solid #eee; color: #666; }
+    td { padding: 8px 12px; border-bottom: 1px solid #f0f0f0; color: #333; }
+    tr:last-child td { border-bottom: none; }
+    .tag { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 11px; }
+    .tag.ip { background: #ede9fe; color: #5b21b6; }
+    .tag.std { background: #dbeafe; color: #1e40af; }
+    #docList { min-height: 40px; }
+  </style>
+</head>
+<body>
+  <h1>🔒 审核助手 — 文档管理</h1>
+
+  <div class="card">
+    <h2>管理员密码</h2>
+    <div class="form-row">
+      <div>
+        <label>密码</label>
+        <div style="display:flex;gap:6px;align-items:center">
+          <input type="password" id="password" placeholder="输入管理员密码" />
+          <button type="button" onclick="togglePassword()" id="toggleBtn" style="padding:8px 12px;background:#f3f4f6;color:#374151;border:1px solid #ddd;">👁</button>
+        </div>
+      </div>
+      <button onclick="loadDocs()">加载文档列表</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>上传文档</h2>
+    <div class="form-row">
+      <div>
+        <label>文件（.docx / .doc）</label>
+        <input type="file" id="fileInput" accept=".docx,.doc" />
+      </div>
+      <div>
+        <label>类型</label>
+        <select id="category">
+          <option value="ip_analysis">IP 分析文档</option>
+          <option value="audit_standard">审核标准文档</option>
+        </select>
+      </div>
+      <button onclick="uploadDoc()">上传</button>
+    </div>
+    <div id="uploadMsg"></div>
+  </div>
+
+  <div class="card">
+    <h2>已上传文档</h2>
+    <div id="docList">请先输入密码并加载文档列表</div>
+  </div>
+
+  <script>
+    const base = '';
+
+    function togglePassword() {
+      const input = document.getElementById('password');
+      input.type = input.type === 'password' ? 'text' : 'password';
+    }
+
+    function getPassword() {
+      return document.getElementById('password').value;
+    }
+
+    async function loadDocs() {
+      const res = await fetch(`${base}/api/admin/list-docs`, {
+        headers: { 'Authorization': `Bearer ${getPassword()}` }
+      });
+      if (!res.ok) { showMsg('uploadMsg', '密码错误', false); return; }
+      const data = await res.json();
+      renderDocs(data);
+    }
+
+    function renderDocs(data) {
+      const all = [
+        ...data.ip_analysis.map(d => ({ ...d, category: 'ip_analysis' })),
+        ...data.audit_standards.map(d => ({ ...d, category: 'audit_standard' })),
+      ];
+      if (!all.length) {
+        document.getElementById('docList').innerHTML = '<p style="color:#999;padding:8px">暂无文档</p>';
+        return;
+      }
+      const rows = all.map(d => `
+        <tr>
+          <td>${d.name}</td>
+          <td><span class="tag ${d.category === 'ip_analysis' ? 'ip' : 'std'}">${d.category === 'ip_analysis' ? 'IP分析' : '审核标准'}</span></td>
+          <td>${(d.size / 1024).toFixed(0)} KB</td>
+          <td>${new Date(d.lastModified).toLocaleDateString('zh-CN')}</td>
+          <td><button class="danger" onclick="deleteDoc('${d.key}')">删除</button></td>
+        </tr>
+      `).join('');
+      document.getElementById('docList').innerHTML = `
+        <table>
+          <thead><tr><th>文件名</th><th>类型</th><th>大小</th><th>上传时间</th><th>操作</th></tr></thead>
+          <tbody>${rows}</tbody>
+        </table>
+      `;
+    }
+
+    async function uploadDoc() {
+      const file = document.getElementById('fileInput').files[0];
+      const category = document.getElementById('category').value;
+      if (!file) { showMsg('uploadMsg', '请选择文件', false); return; }
+
+      const form = new FormData();
+      form.append('file', file);
+      form.append('category', category);
+
+      const res = await fetch(`${base}/api/admin/upload-doc`, {
+        method: 'POST',
+        headers: { 'Authorization': `Bearer ${getPassword()}` },
+        body: form,
+      });
+      const data = await res.json();
+      showMsg('uploadMsg', data.message || data.error, res.ok);
+      if (res.ok) loadDocs();
+    }
+
+    async function deleteDoc(key) {
+      if (!confirm(`确定删除 "${key.split('/').pop()}"？`)) return;
+      const res = await fetch(`${base}/api/admin/delete-doc`, {
+        method: 'DELETE',
+        headers: { 'Authorization': `Bearer ${getPassword()}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ key }),
+      });
+      const data = await res.json();
+      showMsg('uploadMsg', data.message || data.error, res.ok);
+      if (res.ok) loadDocs();
+    }
+
+    function showMsg(id, text, ok) {
+      const el = document.getElementById(id);
+      el.innerHTML = `<div class="msg ${ok ? 'ok' : 'err'}">${text}</div>`;
+    }
+  </script>
+  <div style="text-align:center;margin-top:32px;font-size:12px;color:#9ca3af;">亚声威格 © AI 创新 2026</div>
+</body>
+</html>
